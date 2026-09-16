@@ -8,6 +8,7 @@ import { WeatherObservation } from './entities/weather-observation.entity';
 import { ResearchCollectorService } from './research-collector.service';
 import { ResearchHealthController } from './research-health.controller';
 import { ResearchHealthService } from './research-health.service';
+import { ResearchAlertService } from './research-alert.service';
 
 @Module({
   imports: [
@@ -35,6 +36,10 @@ import { ResearchHealthService } from './research-health.service';
     ]),
   ],
   controllers: [ResearchHealthController],
-  providers: [ResearchCollectorService, ResearchHealthService],
+  providers: [
+    ResearchCollectorService,
+    ResearchHealthService,
+    ResearchAlertService,
+  ],
 })
 export class ResearchCollectorModule {}

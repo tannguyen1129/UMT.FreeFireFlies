@@ -7,8 +7,10 @@ import { ResearchCollectorService } from './research-collector.service';
 
 interface ObservationMetricsRow {
   active_grid_points: string;
+  earliest_aq_source_observed_at: Date | null;
   latest_aq_source_observed_at: Date | null;
   latest_aq_ingested_at: Date | null;
+  earliest_weather_source_observed_at: Date | null;
   latest_weather_source_observed_at: Date | null;
   latest_weather_ingested_at: Date | null;
   aq_last_hour: string;
@@ -29,6 +31,7 @@ export class ResearchHealthService {
   private readonly orionVersionUrl: string;
   private readonly dependencyTimeoutMs: number;
   private readonly staleAfterMinutes: number;
+  private readonly accumulationTargetDays: number;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -49,6 +52,12 @@ export class ResearchHealthService {
       45,
       20,
       1_440,
+    );
+    this.accumulationTargetDays = this.numberConfig(
+      'M5_2_ACCUMULATION_TARGET_DAYS',
+      60,
+      30,
+      365,
     );
     const orionEntitiesUrl = this.configService.get<string>('ORION_LD_URL');
     if (!orionEntitiesUrl) throw new Error('ORION_LD_URL is required');
@@ -73,7 +82,9 @@ export class ResearchHealthService {
         metrics.duplicateGroups === 0,
     );
     const dependenciesHealthy =
-      database.status === 'ok' && mongodb.status === 'ok' && orionLd.status === 'ok';
+      database.status === 'ok' &&
+      mongodb.status === 'ok' &&
+      orionLd.status === 'ok';
     const collectorHealthy =
       collector.enabled &&
       !collector.shuttingDown &&
@@ -81,7 +92,10 @@ export class ResearchHealthService {
       collector.weather.lastSuccessfulAt !== null;
 
     return {
-      status: dependenciesHealthy && collectorHealthy && dataHealthy ? 'ok' : 'degraded',
+      status:
+        dependenciesHealthy && collectorHealthy && dataHealthy
+          ? 'ok'
+          : 'degraded',
       checkedAt: new Date().toISOString(),
       dependencies: {
         postgresql: { status: database.status, error: database.error },
@@ -124,8 +138,10 @@ export class ResearchHealthService {
           )
           SELECT
             (SELECT COUNT(*) FROM active_points) AS active_grid_points,
+            (SELECT MIN(o.source_observed_at) FROM air_quality_observations o JOIN active_points p ON p.id = o.grid_point_id) AS earliest_aq_source_observed_at,
             (SELECT MAX(o.source_observed_at) FROM air_quality_observations o JOIN active_points p ON p.id = o.grid_point_id) AS latest_aq_source_observed_at,
             (SELECT MAX(o.ingested_at) FROM air_quality_observations o JOIN active_points p ON p.id = o.grid_point_id) AS latest_aq_ingested_at,
+            (SELECT MIN(o.source_observed_at) FROM weather_observations o JOIN active_points p ON p.id = o.grid_point_id) AS earliest_weather_source_observed_at,
             (SELECT MAX(o.source_observed_at) FROM weather_observations o JOIN active_points p ON p.id = o.grid_point_id) AS latest_weather_source_observed_at,
             (SELECT MAX(o.ingested_at) FROM weather_observations o JOIN active_points p ON p.id = o.grid_point_id) AS latest_weather_ingested_at,
             (SELECT COUNT(*) FROM air_quality_observations o JOIN active_points p ON p.id = o.grid_point_id WHERE o.ingested_at >= NOW() - INTERVAL '1 hour') AS aq_last_hour,
@@ -151,6 +167,16 @@ export class ResearchHealthService {
   }
 
   private mapMetrics(row: ObservationMetricsRow) {
+    const earliestAq = this.iso(row.earliest_aq_source_observed_at);
+    const latestAq = this.iso(row.latest_aq_source_observed_at);
+    const earliestWeather = this.iso(row.earliest_weather_source_observed_at);
+    const latestWeather = this.iso(row.latest_weather_source_observed_at);
+    const coverageDays = this.commonCoverageDays(
+      earliestAq,
+      latestAq,
+      earliestWeather,
+      latestWeather,
+    );
     return {
       activeGridPoints: Number(row.active_grid_points),
       latestAirQuality: {
@@ -158,8 +184,32 @@ export class ResearchHealthService {
         ingestedAt: this.iso(row.latest_aq_ingested_at),
       },
       latestWeather: {
-        sourceObservedAt: this.iso(row.latest_weather_source_observed_at),
+        sourceObservedAt: latestWeather,
         ingestedAt: this.iso(row.latest_weather_ingested_at),
+      },
+      accumulation: {
+        earliestAirQualitySourceObservedAt: earliestAq,
+        earliestWeatherSourceObservedAt: earliestWeather,
+        commonCoverageDays: coverageDays,
+        targetDays: this.accumulationTargetDays,
+        remainingDays: Math.max(
+          0,
+          Number((this.accumulationTargetDays - coverageDays).toFixed(2)),
+        ),
+        estimatedReadyAt:
+          earliestAq && earliestWeather
+            ? new Date(
+                Math.max(Date.parse(earliestAq), Date.parse(earliestWeather)) +
+                  this.accumulationTargetDays * 86_400_000,
+              ).toISOString()
+            : null,
+        progressPercent: Math.min(
+          100,
+          Number(
+            ((coverageDays / this.accumulationTargetDays) * 100).toFixed(2),
+          ),
+        ),
+        readyForTargetDataset: coverageDays >= this.accumulationTargetDays,
       },
       recordsLastHour: {
         airQuality: Number(row.aq_last_hour),
@@ -182,7 +232,23 @@ export class ResearchHealthService {
     };
   }
 
-  private async checkMongo(): Promise<{ status: 'ok' | 'error'; error: string | null }> {
+  private commonCoverageDays(
+    earliestAq: string | null,
+    latestAq: string | null,
+    earliestWeather: string | null,
+    latestWeather: string | null,
+  ): number {
+    if (!earliestAq || !latestAq || !earliestWeather || !latestWeather)
+      return 0;
+    const start = Math.max(Date.parse(earliestAq), Date.parse(earliestWeather));
+    const end = Math.min(Date.parse(latestAq), Date.parse(latestWeather));
+    return Math.max(0, Number(((end - start) / 86_400_000).toFixed(2)));
+  }
+
+  private async checkMongo(): Promise<{
+    status: 'ok' | 'error';
+    error: string | null;
+  }> {
     return new Promise((resolve) => {
       const socket = new Socket();
       let settled = false;
@@ -200,7 +266,10 @@ export class ResearchHealthService {
     });
   }
 
-  private async checkOrion(): Promise<{ status: 'ok' | 'error'; error: string | null }> {
+  private async checkOrion(): Promise<{
+    status: 'ok' | 'error';
+    error: string | null;
+  }> {
     try {
       await this.httpService.axiosRef.get(this.orionVersionUrl, {
         timeout: this.dependencyTimeoutMs,
@@ -211,11 +280,18 @@ export class ResearchHealthService {
     }
   }
 
-  private numberConfig(key: string, fallback: number, minimum: number, maximum: number) {
+  private numberConfig(
+    key: string,
+    fallback: number,
+    minimum: number,
+    maximum: number,
+  ) {
     const raw = this.configService.get<string>(key);
     const value = raw === undefined ? fallback : Number(raw);
     if (!Number.isInteger(value) || value < minimum || value > maximum) {
-      throw new Error(`${key} must be an integer between ${minimum} and ${maximum}`);
+      throw new Error(
+        `${key} must be an integer between ${minimum} and ${maximum}`,
+      );
     }
     return value;
   }
@@ -225,6 +301,8 @@ export class ResearchHealthService {
   }
 
   private errorType(error: any): string {
-    return String(error?.code || error?.name || error?.message || 'unknown_error');
+    return String(
+      error?.code || error?.name || error?.message || 'unknown_error',
+    );
   }
 }

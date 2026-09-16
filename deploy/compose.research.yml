@@ -79,6 +79,20 @@ services:
       HEALTH_PORT: 3002
       HEALTH_DEPENDENCY_TIMEOUT_MS: ${HEALTH_DEPENDENCY_TIMEOUT_MS:-3000}
       HEALTH_STALE_AFTER_MINUTES: ${HEALTH_STALE_AFTER_MINUTES:-45}
+      M5_2_ACCUMULATION_TARGET_DAYS: ${M5_2_ACCUMULATION_TARGET_DAYS:-90}
+      RESEARCH_ALERT_ENABLED: ${RESEARCH_ALERT_ENABLED:-false}
+      RESEARCH_ALERT_WEBHOOK_URL: ${RESEARCH_ALERT_WEBHOOK_URL:-}
+      RESEARCH_ALERT_WEBHOOK_FORMAT: ${RESEARCH_ALERT_WEBHOOK_FORMAT:-generic}
+      RESEARCH_ALERT_INTERVAL_SECONDS: ${RESEARCH_ALERT_INTERVAL_SECONDS:-60}
+      RESEARCH_ALERT_REMINDER_MINUTES: ${RESEARCH_ALERT_REMINDER_MINUTES:-60}
+      RESEARCH_ALERT_REQUEST_TIMEOUT_MS: ${RESEARCH_ALERT_REQUEST_TIMEOUT_MS:-10000}
+      RESEARCH_ALERT_EMAIL_TO: ${RESEARCH_ALERT_EMAIL_TO:-}
+      RESEARCH_ALERT_EMAIL_FROM: ${RESEARCH_ALERT_EMAIL_FROM:-}
+      RESEARCH_ALERT_SMTP_HOST: ${RESEARCH_ALERT_SMTP_HOST:-}
+      RESEARCH_ALERT_SMTP_PORT: ${RESEARCH_ALERT_SMTP_PORT:-465}
+      RESEARCH_ALERT_SMTP_SECURE: ${RESEARCH_ALERT_SMTP_SECURE:-true}
+      RESEARCH_ALERT_SMTP_USER: ${RESEARCH_ALERT_SMTP_USER:-}
+      RESEARCH_ALERT_SMTP_PASSWORD: ${RESEARCH_ALERT_SMTP_PASSWORD:-}
       TZ: UTC
     depends_on:
       postgres:
@@ -99,6 +113,105 @@ services:
       start_period: 90s
     networks:
       - app
+      - data
+
+  backfill:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.collector
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-green_aqi_research}
+      DB_USER: ${POSTGRES_USER:-green_aqi}
+      DB_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      OWM_API_KEY: ${OWM_API_KEY:?Set OWM_API_KEY in deploy/.env}
+      RESEARCH_GRID_PATH: config/research-grid.json
+      BACKFILL_REQUEST_TIMEOUT_MS: ${BACKFILL_REQUEST_TIMEOUT_MS:-20000}
+      TZ: UTC
+    entrypoint: ["node", "dist/apps/research-collector/main.js", "backfill-air-quality"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+
+  dataset-builder:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: research/dataset/Dockerfile
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-green_aqi_research}
+      DB_USER: ${POSTGRES_USER:-green_aqi}
+      DB_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      TZ: UTC
+    volumes:
+      - ../datasets:/output
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
+
+  ml-baseline:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile
+    volumes:
+      - ../datasets:/datasets:ro
+      - ../experiments:/experiments
+    networks:
+      - data
+
+  ml-xgboost:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile.xgboost
+    volumes:
+      - ../datasets:/datasets:ro
+      - ../experiments:/experiments
+    networks:
+      - data
+
+  ml-lstm:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile.lstm
+    volumes:
+      - ../datasets:/datasets:ro
+      - ../experiments:/experiments
+    networks:
+      - data
+
+  ml-static-stgnn:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile.stgnn
+    volumes:
+      - ../datasets:/datasets:ro
+      - ../experiments:/experiments
+    networks:
+      - data
+
+  ml-dynamic-stgnn:
+    profiles: ['tools']
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile.dynamic-stgnn
+    volumes:
+      - ../datasets:/datasets:ro
+      - ../experiments:/experiments
+    networks:
       - data
 
 volumes:

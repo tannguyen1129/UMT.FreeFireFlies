@@ -23,11 +23,11 @@ No host ports are published by this compose file.
 
 The deployment uses three explicitly named external Docker bridge networks:
 
-| Network | Purpose | Current members |
-| --- | --- | --- |
-| `green-aqi-edge` | Reserved for a reviewed public ingress proxy | None |
-| `green-aqi-app` | Collector-to-application communication and outbound upstream access | Collector, Orion-LD |
-| `green-aqi-data` | Private database communication | PostgreSQL, MongoDB, Orion-LD, collector |
+| Network          | Purpose                                                             | Current members                          |
+| ---------------- | ------------------------------------------------------------------- | ---------------------------------------- |
+| `green-aqi-edge` | Reserved for a reviewed public ingress proxy                        | None                                     |
+| `green-aqi-app`  | Collector-to-application communication and outbound upstream access | Collector, Orion-LD                      |
+| `green-aqi-data` | Private database communication                                      | PostgreSQL, MongoDB, Orion-LD, collector |
 
 `green-aqi-data` is created with `internal: true`. PostgreSQL and MongoDB
 are connected only to this network. Orion-LD bridges the application and data
@@ -126,6 +126,59 @@ From the repository root, operators can print the JSON status with:
 ```bash
 ./deploy/scripts/healthcheck.sh
 ```
+
+The `data.accumulation` section tracks common AQ/weather coverage toward the
+M5.3 target (90 days by default), including remaining days and the estimated
+readiness time. This is informational and does not mark a healthy collector as
+degraded while the dataset is still accumulating. When readiness first changes
+to true, the alert service sends a separate M5.3 completion email.
+
+## Collector alerts
+
+Set these values in `deploy/.env` to send deduplicated degraded and recovery
+notifications. The webhook secret must never be committed:
+
+```dotenv
+RESEARCH_ALERT_ENABLED=true
+RESEARCH_ALERT_WEBHOOK_URL=https://your-alert-receiver.example/webhook
+RESEARCH_ALERT_WEBHOOK_FORMAT=generic
+RESEARCH_ALERT_INTERVAL_SECONDS=60
+RESEARCH_ALERT_REMINDER_MINUTES=60
+```
+
+`RESEARCH_ALERT_WEBHOOK_FORMAT` accepts `generic`, `slack`, or `discord`.
+Alerts cover dependency failures, a disabled/stopping collector, collection
+cycles that never succeeded, failed/stale/missing grid points, and duplicate
+observation groups. A persistent incident produces at most one reminder per
+configured reminder window; recovery generates a separate notification.
+
+Email delivery uses authenticated SMTP. For Gmail, enable two-step verification
+on the sender account and create a dedicated App Password; never place the normal
+Google account password in this file:
+
+```dotenv
+RESEARCH_ALERT_EMAIL_TO=tandtnt15@gmail.com
+RESEARCH_ALERT_EMAIL_FROM=Green-AQI Monitor <sender@gmail.com>
+RESEARCH_ALERT_SMTP_HOST=smtp.gmail.com
+RESEARCH_ALERT_SMTP_PORT=465
+RESEARCH_ALERT_SMTP_SECURE=true
+RESEARCH_ALERT_SMTP_USER=sender@gmail.com
+RESEARCH_ALERT_SMTP_PASSWORD=your-16-character-app-password
+```
+
+Incident emails are written in Vietnamese and include a human-readable problem
+description, impact signals, M5.2 accumulation progress, and diagnostic steps.
+
+After changing the environment, rebuild and restart only the collector:
+
+```bash
+docker compose --env-file deploy/.env -f deploy/compose.research.yml up -d --build collector
+```
+
+Every notification contains the health-check and collector-log commands used
+to start incident diagnosis. Test the receiver in a non-production channel by
+temporarily stopping an internal dependency, then restore it and verify that
+both `DEGRADED` and `RECOVERED` notifications arrive.
 
 PostgreSQL backup, Google Drive initialization, restore testing, and the
 nightly systemd schedule are documented in `BACKUP.md`.
