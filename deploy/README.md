@@ -152,6 +152,12 @@ cycles that never succeeded, failed/stale/missing grid points, and duplicate
 observation groups. A persistent incident produces at most one reminder per
 configured reminder window; recovery generates a separate notification.
 
+T2 traffic monitoring additionally reports the last TomTom HTTP status, cycle
+duration, failed grid count, consecutive failed cycles, cumulative rate-limit
+responses, stale observations, and duplicate slots. HTTP 429 is identified as a
+quota/rate-limit incident in the email. The three provider-unsupported southern
+grid points are explicitly excluded and therefore do not generate false alerts.
+
 Email delivery uses authenticated SMTP. For Gmail, enable two-step verification
 on the sender account and create a dedicated App Password; never place the normal
 Google account password in this file:

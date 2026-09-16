@@ -9,6 +9,8 @@ import { ResearchCollectorService } from './research-collector.service';
 import { ResearchHealthController } from './research-health.controller';
 import { ResearchHealthService } from './research-health.service';
 import { ResearchAlertService } from './research-alert.service';
+import { TrafficObservation } from './entities/traffic-observation.entity';
+import { TrafficCollectorService } from './traffic-collector.service';
 
 @Module({
   imports: [
@@ -24,7 +26,12 @@ import { ResearchAlertService } from './research-alert.service';
         username: configService.get<string>('DB_USER'),
         password: configService.get<string>('DB_PASS'),
         database: configService.get<string>('DB_NAME'),
-        entities: [AQGridPoint, AirQualityObservation, WeatherObservation],
+        entities: [
+          AQGridPoint,
+          AirQualityObservation,
+          WeatherObservation,
+          TrafficObservation,
+        ],
         synchronize: false,
         autoLoadEntities: true,
       }),
@@ -33,6 +40,7 @@ import { ResearchAlertService } from './research-alert.service';
       AQGridPoint,
       AirQualityObservation,
       WeatherObservation,
+      TrafficObservation,
     ]),
   ],
   controllers: [ResearchHealthController],
@@ -40,6 +48,7 @@ import { ResearchAlertService } from './research-alert.service';
     ResearchCollectorService,
     ResearchHealthService,
     ResearchAlertService,
+    TrafficCollectorService,
   ],
 })
 export class ResearchCollectorModule {}

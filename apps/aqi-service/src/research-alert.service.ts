@@ -317,6 +317,22 @@ export class ResearchAlertService
       if (state?.failedGridPoints > 0)
         reasons.push(`${source}:failed_grid_points=${state.failedGridPoints}`);
     }
+    if (health.trafficCollector?.enabled) {
+      if (!health.trafficCollector.lastSuccessfulAt)
+        reasons.push('traffic:never_succeeded');
+      if (health.trafficCollector.failedGridPoints > 0)
+        reasons.push(
+          `traffic:failed_grid_points=${health.trafficCollector.failedGridPoints}`,
+        );
+      if (health.trafficCollector.lastHttpStatus === 429)
+        reasons.push('traffic:tomtom_quota_or_rate_limit_429');
+      if (health.trafficCollector.consecutiveFailedCycles > 0)
+        reasons.push(
+          `traffic:consecutive_failed_cycles=${health.trafficCollector.consecutiveFailedCycles}`,
+        );
+      if (health.trafficCollector.shuttingDown)
+        reasons.push('traffic:shutting_down');
+    }
     if (!data) reasons.push('data:unavailable');
     if (data?.staleGridPoints?.airQuality > 0)
       reasons.push(
@@ -324,6 +340,11 @@ export class ResearchAlertService
       );
     if (data?.staleGridPoints?.weather > 0)
       reasons.push(`weather:stale_grid_points=${data.staleGridPoints.weather}`);
+    if (
+      health.trafficCollector?.enabled &&
+      data?.staleGridPoints?.traffic > 0
+    )
+      reasons.push(`traffic:stale_grid_points=${data.staleGridPoints.traffic}`);
     if (data?.missingGridPoints?.airQuality > 0)
       reasons.push(
         `air_quality:missing_grid_points=${data.missingGridPoints.airQuality}`,
@@ -331,6 +352,27 @@ export class ResearchAlertService
     if (data?.missingGridPoints?.weather > 0)
       reasons.push(
         `weather:missing_grid_points=${data.missingGridPoints.weather}`,
+      );
+    if (
+      health.trafficCollector?.enabled &&
+      data?.missingGridPoints?.traffic > 0
+    )
+      reasons.push(
+        `traffic:missing_grid_points=${data.missingGridPoints.traffic}`,
+      );
+    if (
+      health.trafficCollector?.enabled &&
+      data?.trafficQuality?.lowConfidenceGridPoints > 0
+    )
+      reasons.push(
+        `traffic:low_confidence_grid_points=${data.trafficQuality.lowConfidenceGridPoints}`,
+      );
+    if (
+      health.trafficCollector?.enabled &&
+      data?.trafficQuality?.incompleteGridPoints > 0
+    )
+      reasons.push(
+        `traffic:incomplete_grid_points=${data.trafficQuality.incompleteGridPoints}`,
       );
     if (data?.duplicateGroups > 0)
       reasons.push(`data:duplicate_groups=${data.duplicateGroups}`);

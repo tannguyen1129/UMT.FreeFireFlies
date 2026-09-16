@@ -9,6 +9,7 @@ COPY nest-cli.json tsconfig*.json ./
 COPY apps/aqi-service ./apps/aqi-service
 COPY config ./config
 COPY deploy/postgres/init/002-backfill-checkpoints.sql ./deploy/postgres/init/002-backfill-checkpoints.sql
+COPY deploy/postgres/init/003-traffic-observations.sql ./deploy/postgres/init/003-traffic-observations.sql
 RUN npx nest build research-collector
 
 FROM node:20-alpine AS runtime
@@ -22,6 +23,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist/apps/aqi-service/research-collector.main.js ./dist/apps/research-collector/main.js
 COPY --from=builder /app/config ./config
 COPY --from=builder /app/deploy/postgres/init/002-backfill-checkpoints.sql ./deploy/postgres/init/002-backfill-checkpoints.sql
+COPY --from=builder /app/deploy/postgres/init/003-traffic-observations.sql ./deploy/postgres/init/003-traffic-observations.sql
 
 RUN mkdir -p /app/uploads \
     && chown -R node:node /app
