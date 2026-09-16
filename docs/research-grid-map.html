@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Green-AQI — 25 điểm lưới nghiên cứu</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    body { font-family: system-ui, sans-serif; }
+    .panel { position: absolute; z-index: 1000; top: 12px; left: 52px; max-width: 390px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.94); box-shadow: 0 2px 12px #0003; }
+    .panel h1 { margin: 0 0 6px; font-size: 18px; }
+    .panel p { margin: 5px 0; font-size: 13px; line-height: 1.4; }
+    .dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; }
+    .supported { background: #16803c; }
+    .unsupported { background: #c62828; }
+    .grid-label { color: white; background: #17324d; border: 0; border-radius: 4px; box-shadow: none; font-weight: 700; }
+    .grid-label::before { display: none; }
+    @media (max-width: 600px) { .panel { right: 12px; left: 12px; max-width: none; } }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>Green-AQI — 25 điểm lưới</h1>
+    <p>Nhấn vào từng điểm để xem tọa độ và khu vực gần nhất.</p>
+    <p><span class="dot supported"></span>22 điểm có TomTom traffic &nbsp; <span class="dot unsupported"></span>3 điểm chưa có road segment TomTom</p>
+    <p>Đây là điểm truy vấn mô hình, không phải trạm cảm biến vật lý.</p>
+  </div>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const points = [
+      ["HCMC-G001",10.4120,106.9547,"Xã Cần Giờ",false],
+      ["HCMC-G002",10.5420,106.8840,"Xã Bình Khánh",false],
+      ["HCMC-G003",10.6290,106.8210,"Xã Bình Khánh",false],
+      ["HCMC-G004",10.6750,106.7630,"Xã Nhà Bè",true],
+      ["HCMC-G005",10.7040,106.6600,"Xã Bình Hưng",true],
+      ["HCMC-G006",10.7180,106.6067,"Phường An Lạc",true],
+      ["HCMC-G007",10.7340,106.7206,"Phường Tân Mỹ",true],
+      ["HCMC-G008",10.7450,106.7900,"Phú Hữu / Xã Đại Phước",true],
+      ["HCMC-G009",10.7656,106.6031,"Phường Bình Trị Đông",true],
+      ["HCMC-G010",10.7769,106.7009,"Phường Sài Gòn",true],
+      ["HCMC-G011",10.7877,106.7407,"Phường An Khánh",true],
+      ["HCMC-G012",10.8010,106.6350,"Phường Tân Sơn Nhì",true],
+      ["HCMC-G013",10.8231,106.7711,"Phường Phước Long",true],
+      ["HCMC-G014",10.8350,106.6900,"Phường An Nhơn",true],
+      ["HCMC-G015",10.8500,106.8200,"Phường Long Bình",true],
+      ["HCMC-G016",10.8672,106.6415,"Phường Tân Thới Hiệp",true],
+      ["HCMC-G017",10.8763,106.5941,"Xã Hóc Môn",true],
+      ["HCMC-G018",10.8850,106.7300,"Phường Tam Bình",true],
+      ["HCMC-G019",10.9000,106.8000,"Phường Đông Hòa",true],
+      ["HCMC-G020",10.9150,106.6800,"Xã Đông Thạnh",true],
+      ["HCMC-G021",10.9450,106.5750,"Xã Củ Chi",true],
+      ["HCMC-G022",10.9700,106.6600,"Phường Thủ Dầu Một",true],
+      ["HCMC-G023",11.0000,106.5150,"Xã Củ Chi",true],
+      ["HCMC-G024",11.0200,106.6000,"Phường Phú An",true],
+      ["HCMC-G025",11.0500,106.7000,"Phường Bình Dương",true]
+    ];
+    const map = L.map("map", { zoomControl: true });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    const bounds = [];
+    for (const [id, lat, lon, area, traffic] of points) {
+      const color = traffic ? "#16803c" : "#c62828";
+      const marker = L.circleMarker([lat, lon], {
+        radius: 7, color: "white", weight: 2, fillColor: color, fillOpacity: .95
+      }).addTo(map);
+      marker.bindTooltip(id.replace("HCMC-", ""), { permanent: true, direction: "top", offset: [0,-5], className: "grid-label" });
+      marker.bindPopup(`<strong>${id}</strong><br>${area}<br>${lat.toFixed(4)}, ${lon.toFixed(4)}<br>TomTom traffic: <strong>${traffic ? "có" : "không"}</strong>`);
+      bounds.push([lat, lon]);
+    }
+    const route = [...points].sort((a,b) => a[1]-b[1]).map(p => [p[1],p[2]]);
+    L.polyline(route, { color: "#17324d", opacity: .35, weight: 2, dashArray: "5 7" }).addTo(map);
+    map.fitBounds(bounds, { padding: [35, 35] });
+  </script>
+</body>
+</html>
