@@ -1,0 +1,82 @@
+{
+  "protocol_id": "green-aqi-main-paper-traffic-extension-v1",
+  "status": "preflight_before_dynamic_traffic_collection",
+  "paper_role": "secondary confirmatory study in the main Green-AQI paper",
+  "research_question": "Do versioned road context and observed traffic flow improve PM2.5 forecasts beyond AQ, weather and time features?",
+  "scope": {
+    "grid_version": "hcmc-grid-v1",
+    "grid_points": 25,
+    "forecast_horizons_hours": [1, 2, 3],
+    "static_source": "OpenStreetMap",
+    "dynamic_source": "one provider selected after coverage, retention-rights and cost preflight"
+  },
+  "feature_groups": {
+    "road_context": [
+      "road length and density at 250m, 500m and 1km",
+      "major-road length and distance",
+      "known lane-km and lane-tag coverage",
+      "road-class composition",
+      "road orientation",
+      "traffic-signal and intersection proxies"
+    ],
+    "dynamic_traffic_required": [
+      "observed_at",
+      "road_segment_id",
+      "current_speed_kph",
+      "free_flow_speed_kph",
+      "congestion_ratio",
+      "confidence_or_sample_size",
+      "incident_or_closure_flag"
+    ],
+    "vehicle_composition_optional": [
+      "motorcycle_count",
+      "car_count",
+      "bus_count",
+      "light_truck_count",
+      "heavy_truck_count"
+    ]
+  },
+  "vehicle_composition_policy": "exclude unless obtained from an authorized measured or documented source; never infer labels from map congestion alone",
+  "dynamic_source_gate": {
+    "minimum_grid_coverage": 1.0,
+    "minimum_hourly_completeness": 0.8,
+    "minimum_distinct_spatial_series": 10,
+    "historical_retention_and_model_training_permitted": true,
+    "stable_road_segment_identifiers_required": true,
+    "cost_approved_before_collection": true
+  },
+  "dataset_policy": {
+    "dataset_id_after_gate": "green-aqi-v3-traffic-v1",
+    "immutable_snapshot": true,
+    "no_interpolation_of_dynamic_traffic": true,
+    "missingness_flags_required": true,
+    "provider_provenance_required": true,
+    "provider_raw_payloads_not_published": true
+  },
+  "ablations": [
+    "A0 existing best non-traffic feature set",
+    "A1 A0 plus static road context",
+    "A2 A1 plus dynamic traffic flow",
+    "A3 A2 plus wind-aligned upstream traffic",
+    "A4 A3 plus measured vehicle composition when available"
+  ],
+  "evaluation": {
+    "primary_metric": "mae",
+    "secondary_metrics": ["rmse", "r2"],
+    "splitting": "rolling-origin chronological folds",
+    "comparison": "intersection of prediction keys within each fold and horizon",
+    "required_slices": [
+      "peak versus off-peak",
+      "weekday versus weekend",
+      "rain versus no rain",
+      "low versus high wind",
+      "near versus far from major roads"
+    ]
+  },
+  "anti_leakage": {
+    "traffic_features_available_no_later_than_forecast_origin": true,
+    "scaler_fit": "train_only_per_fold",
+    "test_guided_feature_selection": false,
+    "future_incident_information": false
+  }
+}
