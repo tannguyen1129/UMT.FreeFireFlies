@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY research/ml/requirements-prospective.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+
+COPY research/ml/run_persistence.py ./run_persistence.py
+COPY research/ml/run_static_stgnn.py ./run_static_stgnn.py
+COPY research/ml/run_dynamic_stgnn.py ./run_dynamic_stgnn.py
+COPY research/ml/safe_selector.py ./safe_selector.py
+COPY research/ml/prospective_forecast.py ./prospective_forecast.py
+COPY config/research-grid.json ./config/research-grid.json
+
+ENTRYPOINT ["python", "/app/prospective_forecast.py"]

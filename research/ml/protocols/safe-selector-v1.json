@@ -12,6 +12,23 @@
     "horizons_hours": [1, 2, 3],
     "traffic_included": false
   },
+  "prospective_inference": {
+    "cadence": "1 hour",
+    "origin_alignment": "whole UTC hour",
+    "sequence_hours": 24,
+    "aq_sampling": "latest openweathermap observation at or before each slot",
+    "aq_max_age_minutes": 45,
+    "weather_sampling": "Open-Meteo hourly values obtained at forecast creation",
+    "feature_timestamp_lte_origin": true,
+    "append_only": true,
+    "outcomes_and_error_metrics_embargoed": true,
+    "model_manifest_sha256": "a4720114e57f4310e59f35d99239effa51a4f1d248ea3c0a7d834cceaaa431d9",
+    "models": {
+      "1": "m5.3-rolling-h1-f7-residual-dynamic-stgnn",
+      "2": "m5.3-rolling-h2-f7-residual-dynamic-stgnn",
+      "3": "m5.3-rolling-h3-f7-residual-dynamic-stgnn"
+    }
+  },
   "selector_manifest": {
     "path": "experiments/safe-selector-v1/selector-manifest.json",
     "sha256": "3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79",

@@ -9,6 +9,7 @@ from prospective_forecast import (
     FUTURE_START,
     hourly_slots,
     immutable_write,
+    latest_causal,
     prospective_origin,
     validate_blinded_record,
 )
@@ -50,6 +51,16 @@ class ProspectiveForecastContractTest(unittest.TestCase):
         for forbidden in ("y_true", "absolute_error", "mae", "rmse", "r2"):
             with self.assertRaisesRegex(ValueError, "outcome"):
                 validate_blinded_record({**record, forbidden: 1})
+
+    def test_latest_causal_never_uses_future_or_stale_observation(self):
+        slot = datetime(2026, 10, 17, 8, tzinfo=UTC)
+        rows = [
+            {"observed_at": slot - timedelta(minutes=40), "value": 1},
+            {"observed_at": slot - timedelta(minutes=10), "value": 2},
+            {"observed_at": slot + timedelta(seconds=1), "value": 3},
+        ]
+        self.assertEqual(latest_causal(rows, slot, timedelta(minutes=45))["value"], 2)
+        self.assertIsNone(latest_causal(rows[:1], slot, timedelta(minutes=30)))
 
 
 if __name__ == "__main__":

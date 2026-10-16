@@ -149,6 +149,30 @@ services:
       - app
       - data
 
+  prospective-forecast:
+    build:
+      context: ..
+      dockerfile: research/ml/Dockerfile.prospective
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-green_aqi_research}
+      DB_USER: ${POSTGRES_USER:-green_aqi}
+      DB_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      TZ: UTC
+    volumes:
+      - ../experiments:/experiments:ro
+      - prospective_forecasts:/forecasts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      collector:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+
   dataset-builder:
     profiles: ["tools"]
     build:
@@ -227,6 +251,7 @@ services:
 volumes:
   research_postgres_data:
   research_mongo5_data:
+  prospective_forecasts:
 
 networks:
   edge:

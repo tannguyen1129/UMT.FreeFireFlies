@@ -25,6 +25,13 @@ class SafeSelectorProtocolTest(unittest.TestCase):
                 frozen_at=datetime(2026, 10, 17, tzinfo=timezone.utc),
             )
 
+    def test_names_all_frozen_models_and_live_input_policy(self):
+        protocol = json.loads(PROTOCOL.read_text(encoding="utf-8"))
+        self.assertEqual(set(protocol["prospective_inference"]["models"]), {"1", "2", "3"})
+        self.assertEqual(protocol["prospective_inference"]["cadence"], "1 hour")
+        self.assertEqual(protocol["prospective_inference"]["aq_max_age_minutes"], 45)
+        self.assertTrue(protocol["prospective_inference"]["append_only"])
+
 
 if __name__ == "__main__":
     unittest.main()

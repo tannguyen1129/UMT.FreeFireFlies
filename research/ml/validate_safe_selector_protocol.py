@@ -58,3 +58,8 @@ def validate_protocol(protocol: dict[str, Any], frozen_at: datetime) -> None:
         "3": 7.580000000000001,
     }:
         raise ValueError("unexpected frozen thresholds")
+    inference = protocol["prospective_inference"]
+    if set(inference["models"]) != {"1", "2", "3"}:
+        raise ValueError("all three frozen horizon models are required")
+    if not inference["append_only"] or not inference["outcomes_and_error_metrics_embargoed"]:
+        raise ValueError("prospective inference must remain append-only and blinded")
