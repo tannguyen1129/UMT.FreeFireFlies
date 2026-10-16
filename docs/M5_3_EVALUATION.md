@@ -59,3 +59,6 @@ feature in `green-aqi-v3` or in these five registered models. Therefore this
 evaluation cannot establish whether traffic data contributes predictive value.
 That question requires the separately planned traffic dataset and matched
 with/without-traffic ablation described in `TRAFFIC_EXTENSION_PLAN.md`.
+
+The locked post-evaluation diagnostics are reported separately in
+`M5_3_ERROR_SLICE_ANALYSIS.md`.

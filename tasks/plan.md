@@ -12,16 +12,16 @@ Analyze the locked F5-F7 common test predictions without retraining or selecting
 ## Task List
 
 ### Phase 1: Analysis contract
-- [ ] Lock slice definitions and validate exact paired keys.
-- [ ] Add focused tests for slice assignment and paired metrics.
+- [x] Lock slice definitions and validate exact paired keys.
+- [x] Add focused tests for slice assignment and paired metrics.
 
 ### Phase 2: Analysis
-- [ ] Run all three horizons across F5-F7.
-- [ ] Produce immutable JSON/CSV artifacts with checksums.
+- [x] Run all three horizons across F5-F7.
+- [x] Produce immutable JSON/CSV artifacts with checksums.
 
 ### Phase 3: Reporting
-- [ ] Document strongest and weakest slices without post-hoc model tuning.
-- [ ] Verify artifacts and update the code graph.
+- [x] Document strongest and weakest slices without post-hoc model tuning.
+- [x] Verify artifacts and update the code graph.
 
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |
