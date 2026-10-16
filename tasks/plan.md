@@ -12,20 +12,20 @@ Freeze the preregistered 90-day `green-aqi-v3` snapshot and execute the locked F
 ## Task List
 
 ### Phase 1: Snapshot
-- [ ] Verify sources, hourly coverage and cutoff quality.
-- [ ] Build immutable `green-aqi-v3` and verify checksums/reproducibility.
+- [x] Verify sources, hourly coverage and cutoff quality.
+- [x] Build immutable `green-aqi-v3` and verify checksums/reproducibility.
 
 ### Phase 2: Evaluation support
-- [ ] Add tested 1h/2h/3h runner support.
-- [ ] Add tested configurable F5-F7 rolling-origin summaries.
+- [x] Add tested 1h/2h/3h runner support.
+- [x] Add tested configurable F5-F7 rolling-origin summaries.
 
 ### Phase 3: Experiments
-- [ ] Run five models for F5-F7 at each registered horizon.
-- [ ] Produce common-key summaries and promotion decision for each horizon.
+- [x] Run five models for F5-F7 at each registered horizon.
+- [x] Produce common-key summaries and promotion decision for each horizon.
 
 ### Checkpoint: Complete
-- [ ] All artifacts pass their checksums.
-- [ ] Required-horizon promotion gate is reported without test-guided tuning.
+- [x] All artifacts pass their checksums.
+- [x] Required-horizon promotion gate is reported without test-guided tuning.
 
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |
