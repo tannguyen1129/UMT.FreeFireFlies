@@ -1,6 +1,7 @@
 import {
   buildProspectiveEmail,
   classifyProspectiveHealth,
+  parseProspectiveAlertState,
   shouldNotifyProspectiveIssue,
 } from "./prospective-alert.service";
 
@@ -77,5 +78,19 @@ describe("prospective forecast alert policy", () => {
     expect(
       shouldNotifyProspectiveIssue("degraded", "degraded", 100, 160, 60),
     ).toBe(true);
+  });
+
+  it("validates persisted alert state before restoring it", () => {
+    expect(
+      parseProspectiveAlertState(
+        JSON.stringify({ active_issue: "degraded", last_alert_at: 123 }),
+      ),
+    ).toEqual({ active_issue: "degraded", last_alert_at: 123 });
+    expect(() =>
+      parseProspectiveAlertState(
+        JSON.stringify({ active_issue: "unknown", last_alert_at: 123 }),
+      ),
+    ).toThrow("invalid prospective alert state");
+    expect(() => parseProspectiveAlertState("{broken")).toThrow();
   });
 });

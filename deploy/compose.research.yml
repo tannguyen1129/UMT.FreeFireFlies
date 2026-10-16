@@ -104,6 +104,7 @@ services:
       RESEARCH_ALERT_SMTP_USER: ${RESEARCH_ALERT_SMTP_USER:-}
       RESEARCH_ALERT_SMTP_PASSWORD: ${RESEARCH_ALERT_SMTP_PASSWORD:-}
       PROSPECTIVE_ALERT_HEALTH_PATH: /forecasts/health.json
+      PROSPECTIVE_ALERT_STATE_PATH: /alert-state/prospective-email.json
       TZ: UTC
     depends_on:
       postgres:
@@ -112,6 +113,7 @@ services:
         condition: service_started
     volumes:
       - prospective_forecasts:/forecasts:ro
+      - prospective_alert_state:/alert-state
     expose:
       - "3002"
     healthcheck:
@@ -187,7 +189,7 @@ services:
       - data
 
   dataset-builder:
-    profiles: ["tools"]
+    profiles: ['tools']
     build:
       context: ..
       dockerfile: research/dataset/Dockerfile
@@ -251,7 +253,7 @@ services:
       - data
 
   ml-dynamic-stgnn:
-    profiles: ['tools']
+    profiles: ["tools"]
     build:
       context: ..
       dockerfile: research/ml/Dockerfile.dynamic-stgnn
@@ -265,6 +267,7 @@ volumes:
   research_postgres_data:
   research_mongo5_data:
   prospective_forecasts:
+  prospective_alert_state:
 
 networks:
   edge:

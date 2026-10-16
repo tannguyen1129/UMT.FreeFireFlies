@@ -5,8 +5,9 @@ import {
   OnApplicationShutdown,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { readFileSync } from "fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import nodemailer, { Transporter } from "nodemailer";
+import { dirname } from "path";
 
 const FUTURE_START_MS = Date.parse("2026-10-17T00:00:00Z");
 const STARTUP_GRACE_MS = 10 * 60_000;
@@ -28,6 +29,36 @@ export interface ProspectiveHealth {
   attempts?: number;
   deadline?: string;
   error_type?: string;
+}
+
+export interface ProspectiveAlertState {
+  active_issue: ProspectiveIssue | null;
+  last_alert_at: number;
+}
+
+const PROSPECTIVE_ISSUES: ProspectiveIssue[] = [
+  "missing",
+  "stale",
+  "retrying",
+  "degraded",
+  "error",
+  "waiting_after_start",
+];
+
+export function parseProspectiveAlertState(raw: string): ProspectiveAlertState {
+  const state = JSON.parse(raw) as Partial<ProspectiveAlertState>;
+  if (
+    (state.active_issue !== null &&
+      !PROSPECTIVE_ISSUES.includes(state.active_issue as ProspectiveIssue)) ||
+    !Number.isFinite(state.last_alert_at) ||
+    Number(state.last_alert_at) < 0
+  ) {
+    throw new Error("invalid prospective alert state");
+  }
+  return {
+    active_issue: state.active_issue as ProspectiveIssue | null,
+    last_alert_at: Number(state.last_alert_at),
+  };
 }
 
 export function classifyProspectiveHealth(
@@ -101,6 +132,7 @@ export class ProspectiveAlertService
   private readonly logger = new Logger(ProspectiveAlertService.name);
   private readonly enabled: boolean;
   private readonly healthPath: string;
+  private readonly statePath: string;
   private readonly intervalMs: number;
   private readonly reminderMs: number;
   private readonly emailTo: string | null;
@@ -118,6 +150,10 @@ export class ProspectiveAlertService
     this.healthPath = this.configService.get<string>(
       "PROSPECTIVE_ALERT_HEALTH_PATH",
       "/forecasts/health.json",
+    );
+    this.statePath = this.configService.get<string>(
+      "PROSPECTIVE_ALERT_STATE_PATH",
+      "/alert-state/prospective-email.json",
     );
     this.intervalMs =
       Number(
@@ -155,14 +191,16 @@ export class ProspectiveAlertService
 
   onApplicationBootstrap(): void {
     if (!this.enabled || !this.mailer) {
-      this.log('log', 'prospective_email_alerts_disabled', {});
+      this.log("log", "prospective_email_alerts_disabled", {});
       return;
     }
+    this.loadState();
     void this.check();
     this.timer = setInterval(() => void this.check(), this.intervalMs);
     this.timer.unref();
-    this.log('log', 'prospective_email_alerts_started', {
+    this.log("log", "prospective_email_alerts_started", {
       health_path: this.healthPath,
+      state_path: this.statePath,
       interval_seconds: this.intervalMs / 1000,
       reminder_minutes: this.reminderMs / 60_000,
     });
@@ -190,12 +228,15 @@ export class ProspectiveAlertService
         )
       ) {
         await this.send(issue, false, health || { status: "missing" });
+        this.activeIssue = issue;
         this.lastAlertAt = now;
+        this.persistState();
       } else if (!issue && this.activeIssue) {
         await this.send(null, true, health || { status: "ok" });
+        this.activeIssue = null;
         this.lastAlertAt = 0;
+        this.persistState();
       }
-      this.activeIssue = issue;
     } catch (error) {
       this.log("error", "prospective_alert_check_failed", {
         error_type: this.errorType(error),
@@ -203,6 +244,39 @@ export class ProspectiveAlertService
     } finally {
       this.running = false;
     }
+  }
+
+  private loadState(): void {
+    try {
+      const state = parseProspectiveAlertState(
+        readFileSync(this.statePath, "utf8"),
+      );
+      this.activeIssue = state.active_issue;
+      this.lastAlertAt = state.last_alert_at;
+      this.log("log", "prospective_alert_state_restored", {
+        active_issue: this.activeIssue,
+        last_alert_at: this.lastAlertAt,
+      });
+    } catch (error: any) {
+      if (error?.code === "ENOENT") return;
+      this.log("error", "prospective_alert_state_invalid", {
+        error_type: this.errorType(error),
+      });
+    }
+  }
+
+  private persistState(): void {
+    mkdirSync(dirname(this.statePath), { recursive: true });
+    const temporaryPath = `${this.statePath}.tmp`;
+    writeFileSync(
+      temporaryPath,
+      JSON.stringify({
+        active_issue: this.activeIssue,
+        last_alert_at: this.lastAlertAt,
+      }),
+      { encoding: "utf8", mode: 0o600 },
+    );
+    renameSync(temporaryPath, this.statePath);
   }
 
   private readHealth(): ProspectiveHealth | null {
