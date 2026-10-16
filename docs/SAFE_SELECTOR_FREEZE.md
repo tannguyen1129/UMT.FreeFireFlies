@@ -3,7 +3,7 @@
 ## Freeze identity
 
 - Protocol committed before the future window: `8383347`
-- Final pre-window protocol SHA256: `e3204ef2d4c9a4e21a604ba88fda080a5f5fc8d42a7380647b22def901feebcc`
+- Final pre-window protocol SHA256: `da3084db83703427572744b9ef9eb5a8539b640d17a2ce598271143a56d1bef4`
 - Selector manifest SHA256: `3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79`
 - Selector implementation commit: `f73849b`
 - Selector source SHA256: `a26e112f90735951df95aff8f95494ed278af5875d192d34c68eed5abdca8550`
@@ -25,7 +25,7 @@ or after `2026-10-17T00:00:00Z`.
 ### Prospective forecast production
 
 The hourly runner was added and health-checked before the window under commits
-`082c493`, `55a8a16` and `0752263`. For each whole-hour UTC origin it writes
+`082c493`, `55a8a16`, `0752263`, `208f5a9` and `13a828a`. For each whole-hour UTC origin it writes
 one immutable artifact containing 75 predictions (25 grids × H1/H2/H3), the
 two candidate predictions, the selector decision and 24-hour input provenance.
 
@@ -39,6 +39,11 @@ An end-to-end dry-run at `2026-10-16T05:00:00Z` produced 75 predictions for
 25 grids and three horizons, with 600 input-provenance records and no outcome
 fields. The production service then entered healthy `waiting` state; its first
 eligible immutable origin is `2026-10-17T00:00:00Z`.
+
+If live weather or dynamic inference is unavailable, the same immutable origin
+is retained with persistence predictions and the registered
+`baseline_dynamic_unavailable` reason. The artifact and service health are
+marked `degraded`; checksum/provenance failures still fail closed.
 
 ## Activation health snapshot
 
