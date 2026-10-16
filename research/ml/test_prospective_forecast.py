@@ -12,6 +12,8 @@ from prospective_forecast import (
     immutable_write,
     latest_causal,
     prospective_origin,
+    retry_call,
+    should_finalize_degraded,
     validate_blinded_record,
 )
 
@@ -72,6 +74,25 @@ class ProspectiveForecastContractTest(unittest.TestCase):
         self.assertEqual(record["predictions"][0]["primary_reason"], "baseline_required_h1")
         self.assertEqual(record["predictions"][1]["primary_reason"], "baseline_dynamic_unavailable")
         self.assertTrue(all(row["hybrid_prediction"] == 20.0 for row in record["predictions"]))
+
+    def test_degraded_artifact_is_delayed_until_45_minute_deadline(self):
+        origin = FUTURE_START
+        self.assertFalse(should_finalize_degraded(origin, origin + timedelta(minutes=44, seconds=59)))
+        self.assertTrue(should_finalize_degraded(origin, origin + timedelta(minutes=45)))
+
+    def test_external_call_retries_before_succeeding(self):
+        attempts = []
+
+        def operation():
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise OSError("temporary")
+            return "ok"
+
+        delays = []
+        self.assertEqual(retry_call(operation, attempts=3, sleeper=delays.append), "ok")
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(delays, [1, 2])
 
 
 if __name__ == "__main__":

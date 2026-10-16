@@ -31,6 +31,8 @@ class SafeSelectorProtocolTest(unittest.TestCase):
         self.assertEqual(protocol["prospective_inference"]["cadence"], "1 hour")
         self.assertEqual(protocol["prospective_inference"]["aq_max_age_minutes"], 45)
         self.assertTrue(protocol["prospective_inference"]["append_only"])
+        self.assertEqual(protocol["prospective_inference"]["provider_attempts_per_run"], 3)
+        self.assertEqual(protocol["prospective_inference"]["retry_window_minutes"], 45)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ FUTURE_END = datetime(2026, 11, 16, tzinfo=timezone.utc)
 SEQUENCE_HOURS = 24
 FORBIDDEN_OUTCOME_FIELDS = {"y_true", "absolute_error", "squared_error", "mae", "rmse", "r2"}
 MAX_AQ_AGE = timedelta(minutes=45)
+DEGRADED_DEADLINE = timedelta(minutes=45)
 WEATHER_FIELDS = (
     "temperature", "humidity", "pressure", "wind_speed", "wind_direction", "clouds", "rain"
 )
@@ -30,6 +31,28 @@ OPEN_METEO_FIELDS = (
     "temperature_2m", "relative_humidity_2m", "surface_pressure",
     "wind_speed_10m", "wind_direction_10m", "cloud_cover", "rain",
 )
+
+
+class RetryableForecastError(RuntimeError):
+    pass
+
+
+def emit(event: str, *, level: str = "info", **fields: Any) -> None:
+    print(json.dumps({"event": event, "level": level, "entry_point": "scheduler", **fields}, sort_keys=True), flush=True)
+
+
+def retry_call(operation: Any, *, attempts: int, sleeper: Any = time.sleep) -> Any:
+    for attempt in range(1, attempts + 1):
+        try:
+            return operation()
+        except Exception:
+            if attempt == attempts:
+                raise
+            sleeper(2 ** (attempt - 1))
+
+
+def should_finalize_degraded(origin: datetime, now: datetime) -> bool:
+    return now >= origin + DEGRADED_DEADLINE
 
 
 def prospective_origin(now: datetime) -> datetime | None:
@@ -115,8 +138,11 @@ def fetch_open_meteo(point: dict[str, Any], slots: list[datetime]) -> dict[datet
         }
     )
     url = f"https://api.open-meteo.com/v1/forecast?{query}"
-    with urllib.request.urlopen(url, timeout=20) as response:
-        payload = json.load(response)
+    def request() -> dict[str, Any]:
+        with urllib.request.urlopen(url, timeout=20) as response:
+            return json.load(response)
+
+    payload = retry_call(request, attempts=3)
     hourly = payload["hourly"]
     wanted = set(slots)
     result: dict[datetime, dict[str, float]] = {}
@@ -372,6 +398,7 @@ def run_origin(
     model_root: Path,
     model_manifest_path: Path,
     selector_manifest_path: Path,
+    now: datetime | None = None,
 ) -> Path:
     destination = forecast_path(output_dir, origin)
     if destination.exists():
@@ -398,7 +425,9 @@ def run_origin(
             origin, grid, aq_rows, weather_rows, model_root, model_manifest, selector_manifest
         )
         record["run_status"] = "ok"
-    except Exception as error:
+    except (OSError, RuntimeError, KeyError, ValueError) as error:
+        if not should_finalize_degraded(origin, now or datetime.now(timezone.utc)):
+            raise RetryableForecastError(str(error)) from error
         record = create_degraded_record(origin, grid, aq_rows, str(error))
     immutable_write(destination, record)
     return destination
@@ -422,31 +451,66 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     health_path = args.output_dir.parent / "health.json"
+    attempts_by_origin: dict[str, int] = defaultdict(int)
     while True:
         now = datetime.now(timezone.utc)
         origin = prospective_origin(now)
         if origin is not None:
-            try:
-                path = run_origin(
-                    origin,
-                    args.output_dir,
-                    args.grid_path,
-                    args.model_root,
-                    args.model_manifest,
-                    args.selector_manifest,
-                )
+            run_id = origin.isoformat()
+            path = forecast_path(args.output_dir, origin)
+            if path.exists():
                 run_status = load_json(path).get("run_status", "ok")
                 atomic_health(
                     health_path,
-                    {"status": run_status, "checked_at": now.isoformat(), "latest_origin": origin.isoformat(), "artifact": path.name},
+                    {"status": run_status, "checked_at": now.isoformat(), "latest_origin": run_id, "artifact": path.name, "attempts": attempts_by_origin[run_id]},
                 )
-            except Exception as error:
-                atomic_health(
-                    health_path,
-                    {"status": "error", "checked_at": now.isoformat(), "origin": origin.isoformat(), "error": str(error)},
-                )
-                if args.once:
-                    raise
+            else:
+                attempts_by_origin[run_id] += 1
+                try:
+                    path = run_origin(
+                        origin,
+                        args.output_dir,
+                        args.grid_path,
+                        args.model_root,
+                        args.model_manifest,
+                        args.selector_manifest,
+                        now=now,
+                    )
+                    run_status = load_json(path).get("run_status", "ok")
+                    atomic_health(
+                        health_path,
+                        {"status": run_status, "checked_at": now.isoformat(), "latest_origin": run_id, "artifact": path.name, "attempts": attempts_by_origin[run_id]},
+                    )
+                    emit(
+                        "prospective_forecast_written",
+                        level="warn" if run_status == "degraded" else "info",
+                        run_id=run_id,
+                        status=run_status,
+                        artifact=path.name,
+                        attempts=attempts_by_origin[run_id],
+                    )
+                except RetryableForecastError as error:
+                    atomic_health(
+                        health_path,
+                        {"status": "retrying", "checked_at": now.isoformat(), "origin": run_id, "attempts": attempts_by_origin[run_id], "deadline": (origin + DEGRADED_DEADLINE).isoformat(), "error_type": type(error.__cause__).__name__},
+                    )
+                    emit(
+                        "prospective_forecast_retrying",
+                        level="warn",
+                        run_id=run_id,
+                        attempts=attempts_by_origin[run_id],
+                        error_type=type(error.__cause__).__name__,
+                    )
+                    if args.once:
+                        raise
+                except Exception as error:
+                    atomic_health(
+                        health_path,
+                        {"status": "error", "checked_at": now.isoformat(), "origin": run_id, "error_type": type(error).__name__},
+                    )
+                    emit("prospective_forecast_failed", level="error", run_id=run_id, error_type=type(error).__name__)
+                    if args.once:
+                        raise
         else:
             atomic_health(
                 health_path,
@@ -461,5 +525,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main(sys.argv[1:]))
     except Exception as error:
-        print(json.dumps({"event": "prospective_forecast_failed", "message": str(error)}), file=sys.stderr)
+        print(json.dumps({"event": "prospective_forecast_process_failed", "level": "error", "entry_point": "scheduler", "error_type": type(error).__name__}), file=sys.stderr)
         raise

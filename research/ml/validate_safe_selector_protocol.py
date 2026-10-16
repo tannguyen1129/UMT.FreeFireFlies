@@ -68,3 +68,9 @@ def validate_protocol(protocol: dict[str, Any], frozen_at: datetime) -> None:
         raise ValueError("all three frozen horizon models are required")
     if not inference["append_only"] or not inference["outcomes_and_error_metrics_embargoed"]:
         raise ValueError("prospective inference must remain append-only and blinded")
+    if (
+        inference["provider_attempts_per_run"] != 3
+        or inference["provider_backoff_seconds"] != [1, 2]
+        or inference["retry_window_minutes"] != 45
+    ):
+        raise ValueError("prospective retry policy differs from the frozen policy")
