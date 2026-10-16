@@ -24,7 +24,18 @@ import pyarrow.parquet as pq
 
 MODEL_NAME = "B0 Persistence"
 MODEL_VERSION = "persistence-v1"
-HORIZON_HOURS = 1
+
+
+def configured_horizon_hours(value: str) -> int:
+    horizon = int(value)
+    if not 1 <= horizon <= 24:
+        raise ValueError("forecast horizon must be between 1 and 24 hours")
+    return horizon
+
+
+HORIZON_HOURS = configured_horizon_hours(
+    os.environ.get("GREEN_AQI_HORIZON_HOURS", "1")
+)
 SEED = 42
 SPLIT_RATIOS = {"train": 0.70, "validation": 0.15, "test": 0.15}
 

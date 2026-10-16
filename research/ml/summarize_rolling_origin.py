@@ -17,6 +17,19 @@ MODELS = ("persistence", "xgboost", "lstm", "static-stgnn", "residual-dynamic-st
 FOLDS = ("f1", "f2", "f3", "f4")
 
 
+def parse_names(value: str, label: str) -> tuple[str, ...]:
+    names = tuple(item.strip() for item in value.split(",") if item.strip())
+    if not names:
+        raise ValueError(f"{label} must contain at least one name")
+    return names
+
+
+def fold_gate_name(folds: tuple[str, ...], required_wins: int) -> str:
+    if folds == FOLDS and required_wins == 3:
+        return "mae_fold_wins_at_least_3_of_4"
+    return "mae_fold_wins_required"
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     digest.update(path.read_bytes())
@@ -54,20 +67,33 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiments-root", type=Path, default=Path("/experiments"))
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--experiment-prefix", default="m5.2-rolling")
+    parser.add_argument("--folds", default=",".join(FOLDS))
+    parser.add_argument("--models", default=",".join(MODELS))
+    parser.add_argument("--evaluation-id", default="m5.2-rolling-origin-green-aqi-v2-h1")
+    parser.add_argument("--dataset-id", default="green-aqi-v2")
+    parser.add_argument("--forecast-horizon-hours", type=int, default=1)
+    parser.add_argument("--required-fold-wins", type=int, default=3)
     args = parser.parse_args()
+    folds = parse_names(args.folds, "folds")
+    models = parse_names(args.models, "models")
+    if "persistence" not in models:
+        parser.error("--models must include persistence")
+    if not 1 <= args.required_fold_wins <= len(folds):
+        parser.error("--required-fold-wins must be between 1 and the fold count")
     loaded: dict[str, dict[str, dict[tuple[str, str], dict[str, Any]]]] = {}
     fold_metrics: dict[str, Any] = {}
-    pooled: dict[str, list[dict[str, Any]]] = {model: [] for model in MODELS}
-    for fold in FOLDS:
+    pooled: dict[str, list[dict[str, Any]]] = {model: [] for model in models}
+    for fold in folds:
         loaded[fold] = {
-            model: load_experiment(args.experiments_root / f"m5.2-rolling-{fold}-{model}")
-            for model in MODELS
+            model: load_experiment(args.experiments_root / f"{args.experiment_prefix}-{fold}-{model}")
+            for model in models
         }
         common = set.intersection(*(set(rows) for rows in loaded[fold].values()))
         if not common:
             raise RuntimeError(f"no common test predictions in {fold}")
         fold_metrics[fold] = {"common_sample_count": len(common), "models": {}}
-        for model in MODELS:
+        for model in models:
             rows = [loaded[fold][model][key] for key in sorted(common)]
             fold_metrics[fold]["models"][model] = metrics(rows)
             pooled[model].extend({**row, "fold": fold} for row in rows)
@@ -77,14 +103,14 @@ def main() -> None:
                 raise RuntimeError(f"target mismatch in {fold}: {key}")
 
     pooled_metrics = {model: metrics(rows) for model, rows in pooled.items()}
-    candidates = [model for model in MODELS if model != "persistence"]
+    candidates = [model for model in models if model != "persistence"]
     best = min(candidates, key=lambda model: pooled_metrics[model]["mae"])
     persistence = pooled_metrics["persistence"]
     best_metrics = pooled_metrics[best]
     fold_wins = sum(
         fold_metrics[fold]["models"][best]["mae"]
         < fold_metrics[fold]["models"]["persistence"]["mae"]
-        for fold in FOLDS
+        for fold in folds
     )
     grids = sorted({row["grid_point_code"] for row in pooled["persistence"]})
     grid_details: dict[str, Any] = {}
@@ -99,17 +125,17 @@ def main() -> None:
         "pooled_mae_better": best_metrics["mae"] < persistence["mae"],
         "pooled_rmse_better": best_metrics["rmse"] < persistence["rmse"],
         "pooled_r2_better": best_metrics["r2"] > persistence["r2"],
-        "mae_fold_wins_at_least_3_of_4": fold_wins >= 3,
+        fold_gate_name(folds, args.required_fold_wins): fold_wins >= args.required_fold_wins,
         "mae_grid_wins_majority": grid_wins > len(grids) / 2,
     }
     report = {
-        "evaluation_id": "m5.2-rolling-origin-green-aqi-v2-h1",
-        "dataset_id": "green-aqi-v2",
-        "forecast_horizon_hours": 1,
+        "evaluation_id": args.evaluation_id,
+        "dataset_id": args.dataset_id,
+        "forecast_horizon_hours": args.forecast_horizon_hours,
         "comparison_policy": "intersection of test prediction keys across all models within each fold",
         "folds": fold_metrics,
         "pooled_common_test": pooled_metrics,
-        "ranking_by_pooled_mae": sorted(MODELS, key=lambda model: pooled_metrics[model]["mae"]),
+        "ranking_by_pooled_mae": sorted(models, key=lambda model: pooled_metrics[model]["mae"]),
         "promotion_candidate": best,
         "promotion_gate": {
             "criteria": gates,
