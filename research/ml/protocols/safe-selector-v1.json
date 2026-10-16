@@ -1,0 +1,54 @@
+{
+  "protocol_id": "safe-selector-v1-prospective",
+  "status": "frozen",
+  "future_window": {
+    "origin_start_inclusive": "2026-10-17T00:00:00Z",
+    "origin_end_exclusive": "2026-11-16T00:00:00Z",
+    "evaluation_opens": "2026-11-16T03:00:00Z",
+    "early_outcome_inspection_prohibited": true
+  },
+  "scope": {
+    "grid_count": 25,
+    "horizons_hours": [1, 2, 3],
+    "traffic_included": false
+  },
+  "selector_manifest": {
+    "path": "experiments/safe-selector-v1/selector-manifest.json",
+    "sha256": "3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79",
+    "implementation_git_commit": "f73849bb10fd29db642d21db132ea354989edb37",
+    "selector_source_sha256": "a26e112f90735951df95aff8f95494ed278af5875d192d34c68eed5abdca8550",
+    "thresholds": {"2": 5.509999999999998, "3": 7.580000000000001},
+    "threshold_pair_counts": {"2": 22400, "3": 22200},
+    "quantile_method": "absolute-change p95, numpy higher"
+  },
+  "selector_rules": [
+    {"priority": 1, "primary_reason": "unavailable_invalid_horizon", "output": null},
+    {"priority": 2, "primary_reason": "unavailable_origin_pm25", "output": null},
+    {"priority": 3, "primary_reason": "unavailable_persistence", "output": null},
+    {"priority": 4, "primary_reason": "baseline_required_h1", "output": "persistence"},
+    {"priority": 5, "primary_reason": "baseline_dynamic_unavailable", "output": "persistence"},
+    {"priority": 6, "primary_reason": "unavailable_selector_manifest", "output": null},
+    {"priority": 7, "primary_reason": "baseline_high_origin_pm25", "output": "persistence", "origin_pm25_gte": 35.0},
+    {"priority": 8, "primary_reason": "baseline_correction_out_of_range", "output": "persistence", "correction_abs_gt_q95": true},
+    {"priority": 9, "primary_reason": "dynamic_within_guardrails", "output": "residual-dynamic-stgnn"}
+  ],
+  "comparators": ["persistence", "residual-dynamic-stgnn", "safe-selector-v1"],
+  "metrics": {"primary": "MAE", "secondary": ["RMSE", "R2"], "paired_resampling_unit": "target_timestamp", "confidence_level": 0.95},
+  "weekly_blocks": [
+    ["2026-10-17T00:00:00Z", "2026-10-24T00:00:00Z"],
+    ["2026-10-24T00:00:00Z", "2026-10-31T00:00:00Z"],
+    ["2026-10-31T00:00:00Z", "2026-11-07T00:00:00Z"],
+    ["2026-11-07T00:00:00Z", "2026-11-14T00:00:00Z"]
+  ],
+  "pooled_tail": ["2026-11-14T00:00:00Z", "2026-11-16T00:00:00Z"],
+  "success_gates": [
+    {"id": "h2_h3_pooled_better_than_persistence", "requirement": "At h2 and h3: hybrid MAE and RMSE lower, R2 higher than persistence."},
+    {"id": "h2_h3_mae_bootstrap_ci_below_zero", "requirement": "At h2 and h3: paired timestamp-block bootstrap 95% CI of hybrid minus persistence MAE entirely below zero."},
+    {"id": "h2_h3_weekly_and_grid_majority", "requirement": "At h2 and h3: hybrid MAE wins at least 3 of 4 weekly blocks and 13 of 25 grids."},
+    {"id": "high_origin_pm25_safety", "requirement": "For origin PM2.5 >=35: hybrid MAE no more than 5% above persistence and lower than raw dynamic."},
+    {"id": "raw_dynamic_benefit_retention", "requirement": "At h2 and h3: hybrid pooled MAE no more than 1% above raw dynamic."},
+    {"id": "h1_byte_equal_persistence", "requirement": "All h1 hybrid predictions are byte-equivalent to persistence."},
+    {"id": "artifact_integrity_and_no_leakage", "requirement": "All checksums pass and every feature timestamp is at or before its forecast origin."}
+  ],
+  "failure_policy": "Any failed gate is a null result; do not retune on this window. Preregister a later untouched window for changes."
+}
