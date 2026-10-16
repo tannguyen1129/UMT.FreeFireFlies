@@ -1,0 +1,56 @@
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from prospective_forecast import (
+    FUTURE_END,
+    FUTURE_START,
+    hourly_slots,
+    immutable_write,
+    prospective_origin,
+    validate_blinded_record,
+)
+
+
+UTC = timezone.utc
+
+
+class ProspectiveForecastContractTest(unittest.TestCase):
+    def test_origin_is_latest_whole_hour_inside_frozen_window(self):
+        self.assertEqual(
+            prospective_origin(datetime(2026, 10, 17, 0, 5, tzinfo=UTC)),
+            FUTURE_START,
+        )
+        self.assertIsNone(prospective_origin(FUTURE_START - timedelta(seconds=1)))
+        self.assertIsNone(prospective_origin(FUTURE_END))
+
+    def test_input_slots_are_24_causal_hourly_points(self):
+        origin = datetime(2026, 10, 17, 8, tzinfo=UTC)
+        slots = hourly_slots(origin)
+        self.assertEqual(len(slots), 24)
+        self.assertEqual(slots[0], origin - timedelta(hours=23))
+        self.assertEqual(slots[-1], origin)
+        self.assertTrue(all(right - left == timedelta(hours=1) for left, right in zip(slots, slots[1:])))
+
+    def test_record_is_blinded_and_append_only(self):
+        record = {
+            "forecast_origin": FUTURE_START.isoformat(),
+            "predictions": [{"target_timestamp": (FUTURE_START + timedelta(hours=1)).isoformat()}],
+        }
+        validate_blinded_record(record)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "origin.json"
+            immutable_write(path, record)
+            self.assertEqual(json.loads(path.read_text()), record)
+            with self.assertRaises(FileExistsError):
+                immutable_write(path, record)
+
+        for forbidden in ("y_true", "absolute_error", "mae", "rmse", "r2"):
+            with self.assertRaisesRegex(ValueError, "outcome"):
+                validate_blinded_record({**record, forbidden: 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
