@@ -25,8 +25,8 @@ COPY --from=builder /app/config ./config
 COPY --from=builder /app/deploy/postgres/init/002-backfill-checkpoints.sql ./deploy/postgres/init/002-backfill-checkpoints.sql
 COPY --from=builder /app/deploy/postgres/init/003-traffic-observations.sql ./deploy/postgres/init/003-traffic-observations.sql
 
-RUN mkdir -p /app/uploads \
-    && chown -R node:node /app
+RUN mkdir -p /app/uploads /alert-state \
+    && chown -R node:node /app /alert-state
 
 USER node
 
