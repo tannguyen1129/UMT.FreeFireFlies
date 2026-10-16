@@ -5,7 +5,8 @@
     {"event": "initial_selector_protocol", "git_commit": "83833476a4cbe70f01a51ba2401cd0aae2f9d85d", "registered_at": "2026-10-16T04:51:55Z"},
     {"event": "prospective_inference_and_model_manifest", "git_commit": "082c493e473cd2061d8ff6fbea6bb89e96b2a5cd", "registered_at": "2026-10-16T05:02:28Z"},
     {"event": "runner_healthcheck", "git_commit": "55a8a164eb469ee234c73bba203ccd6fcabb1f49", "registered_at": "2026-10-16T05:03:03Z"},
-    {"event": "dynamic_unavailable_fallback", "git_commit": "208f5a9f4cd7726d49cfc345f87d44c8cb727c17", "registered_at": "2026-10-16T05:04:50Z"}
+    {"event": "dynamic_unavailable_fallback", "git_commit": "208f5a9f4cd7726d49cfc345f87d44c8cb727c17", "registered_at": "2026-10-16T05:04:50Z"},
+    {"event": "transient_outage_recovery", "git_commit": "feb2bef07ea58f0666876ca70255f1a1ce67b77f", "registered_at": "2026-10-16T06:15:31Z"}
   ],
   "future_window": {
     "origin_start_inclusive": "2026-10-17T00:00:00Z",

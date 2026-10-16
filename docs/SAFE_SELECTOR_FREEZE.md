@@ -3,7 +3,7 @@
 ## Freeze identity
 
 - Protocol committed before the future window: `8383347`
-- Final pre-window protocol SHA256: `da3084db83703427572744b9ef9eb5a8539b640d17a2ce598271143a56d1bef4`
+- Final pre-window protocol SHA256: `79f89529c724d5e11a9724417f6cb7317f3067f2f3e63b6c4a1fb8f80689b7a7`
 - Selector manifest SHA256: `3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79`
 - Selector implementation commit: `f73849b`
 - Selector source SHA256: `a26e112f90735951df95aff8f95494ed278af5875d192d34c68eed5abdca8550`
@@ -44,6 +44,14 @@ If live weather or dynamic inference is unavailable, the same immutable origin
 is retained with persistence predictions and the registered
 `baseline_dynamic_unavailable` reason. The artifact and service health are
 marked `degraded`; checksum/provenance failures still fail closed.
+
+Transient AQ/weather failures do not immediately consume the immutable origin.
+Each Open-Meteo request receives three attempts with 1- and 2-second backoff,
+and the complete origin retries once per minute for 45 minutes. During this
+period health reports `retrying`. Only an unresolved failure at the deadline
+creates the registered degraded persistence artifact; integrity failures remain
+errors. Operational response is documented in
+`docs/runbooks/prospective-forecast-degraded.md`.
 
 ## Activation health snapshot
 
