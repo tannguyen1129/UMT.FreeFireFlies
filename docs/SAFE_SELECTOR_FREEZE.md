@@ -3,10 +3,11 @@
 ## Freeze identity
 
 - Protocol committed before the future window: `8383347`
-- Protocol SHA256: `1aff25a28233f21cbba9e6f4ce97e709380efd119082581f895bbc88b66d72cf`
+- Final pre-window protocol SHA256: `e3204ef2d4c9a4e21a604ba88fda080a5f5fc8d42a7380647b22def901feebcc`
 - Selector manifest SHA256: `3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79`
 - Selector implementation commit: `f73849b`
 - Selector source SHA256: `a26e112f90735951df95aff8f95494ed278af5875d192d34c68eed5abdca8550`
+- Frozen model manifest SHA256: `a4720114e57f4310e59f35d99239effa51a4f1d248ea3c0a7d834cceaaa431d9`
 - Frozen Q95 H2: `5.509999999999998` µg/m³ from 22,400 eligible pairs
 - Frozen Q95 H3: `7.580000000000001` µg/m³ from 22,200 eligible pairs
 
@@ -20,6 +21,24 @@ or after `2026-10-17T00:00:00Z`.
 - Before the embargo ends, monitoring is limited to service health,
   completeness and staleness. Predictions must not be joined with outcomes and
   no error metric or outcome-conditioned slice may be inspected.
+
+### Prospective forecast production
+
+The hourly runner was added and health-checked before the window under commits
+`082c493`, `55a8a16` and `0752263`. For each whole-hour UTC origin it writes
+one immutable artifact containing 75 predictions (25 grids × H1/H2/H3), the
+two candidate predictions, the selector decision and 24-hour input provenance.
+
+AQ input for each hourly slot is the latest OpenWeatherMap observation at or
+before the slot, with a maximum age of 45 minutes. Weather is the Open-Meteo
+hourly value retrieved when the forecast is created. The exact three F7 model
+artifacts and every model/scaler/graph/config checksum are named in the model
+manifest. Outcomes and error fields are rejected by the artifact writer.
+
+An end-to-end dry-run at `2026-10-16T05:00:00Z` produced 75 predictions for
+25 grids and three horizons, with 600 input-provenance records and no outcome
+fields. The production service then entered healthy `waiting` state; its first
+eligible immutable origin is `2026-10-17T00:00:00Z`.
 
 ## Activation health snapshot
 
