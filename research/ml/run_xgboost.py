@@ -43,6 +43,13 @@ WEATHER_FEATURES = (
     "clouds",
     "rain",
 )
+TRAFFIC_FEATURES = (
+    "current_speed_kph",
+    "free_flow_speed_kph",
+    "congestion_ratio",
+    "confidence",
+    "road_closure",
+)
 TEMPORAL_FEATURES = (
     "hour_sin",
     "hour_cos",
@@ -77,6 +84,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--output-root", default="/experiments", type=Path)
     parser.add_argument("--experiment-id", required=True)
     parser.add_argument("--git-commit", required=True)
+    parser.add_argument(
+        "--traffic-mode",
+        choices=("none", "matched-control", "treatment"),
+        default="none",
+    )
     args = parser.parse_args(argv)
     if not args.git_commit or args.git_commit == "unknown":
         parser.error("--git-commit must identify the source revision")
@@ -96,19 +108,33 @@ def load_tables(dataset_dir: Path) -> tuple[list[dict[str, Any]], dict[tuple[str
     return aq, weather
 
 
-def feature_names(grids: list[str]) -> list[str]:
-    return (
+def load_traffic(dataset_dir: Path) -> dict[tuple[str, datetime], dict[str, Any]]:
+    rows = pq.read_table(dataset_dir / "traffic.parquet").to_pylist()
+    traffic: dict[tuple[str, datetime], dict[str, Any]] = {}
+    for row in rows:
+        key = (row["grid_point_code"], row["timestamp"].astimezone(timezone.utc))
+        if key in traffic:
+            raise RuntimeError(f"duplicate traffic key: {key}")
+        traffic[key] = row
+    return traffic
+
+
+def feature_names(grids: list[str], traffic_mode: str = "none") -> list[str]:
+    names = (
         [f"pm2_5_lag_{lag}h" for lag in AQ_LAGS]
         + list(WEATHER_FEATURES)
         + list(TEMPORAL_FEATURES)
         + ["latitude", "longitude"]
         + [f"grid_{grid}" for grid in grids]
     )
+    return names + (list(TRAFFIC_FEATURES) if traffic_mode == "treatment" else [])
 
 
 def build_examples(
     aq_rows: list[dict[str, Any]],
     weather: dict[tuple[str, datetime], dict[str, Any]],
+    traffic: dict[tuple[str, datetime], dict[str, Any]] | None = None,
+    traffic_mode: str = "none",
 ) -> tuple[list[dict[str, Any]], list[str], dict[str, Any]]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in aq_rows:
@@ -123,7 +149,7 @@ def build_examples(
     }
     split_map, boundaries = target_split_map(split_input)
     grids = sorted(grouped)
-    names = feature_names(grids)
+    names = feature_names(grids, traffic_mode)
     examples: list[dict[str, Any]] = []
     expected_step = timedelta(hours=1)
 
@@ -138,6 +164,9 @@ def build_examples(
                 continue
             current_weather = weather.get((grid, current["timestamp"]))
             if current_weather is None or current_weather["is_missing"]:
+                continue
+            current_traffic = None if traffic is None else traffic.get((grid, current["timestamp"]))
+            if traffic_mode != "none" and current_traffic is None:
                 continue
 
             values: list[float] = []
@@ -154,6 +183,8 @@ def build_examples(
             values.extend(float(current[name]) for name in TEMPORAL_FEATURES)
             values.extend((float(current["latitude"]), float(current["longitude"])))
             values.extend(1.0 if candidate == grid else 0.0 for candidate in grids)
+            if traffic_mode == "treatment":
+                values.extend(float(current_traffic[name]) for name in TRAFFIC_FEATURES)
             if len(values) != len(names):
                 raise AssertionError("feature vector length mismatch")
             split = split_map.get(target["timestamp"], "excluded")
@@ -224,7 +255,10 @@ def write_predictions(path: Path, rows: list[dict[str, Any]]) -> None:
 def run(args: argparse.Namespace) -> dict[str, Any]:
     dataset_metadata = verify_dataset(args.dataset_dir)
     aq_rows, weather = load_tables(args.dataset_dir)
-    examples, names, boundaries = build_examples(aq_rows, weather)
+    traffic = load_traffic(args.dataset_dir) if args.traffic_mode != "none" else None
+    examples, names, boundaries = build_examples(
+        aq_rows, weather, traffic, args.traffic_mode
+    )
     matrices: dict[str, xgb.DMatrix] = {}
     selected: dict[str, list[dict[str, Any]]] = {}
     for split in ("train", "validation", "test"):
@@ -305,12 +339,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "horizon_hours": HORIZON_HOURS,
         "feature_time_semantics": "all features are observed at input time or earlier",
         "features": names,
+        "traffic_mode": args.traffic_mode,
         "split_strategy": "rolling_origin_expanding_window" if boundaries.get("rolling_origin") else "chronological_global_target_timestamps",
         "split_ratios": SPLIT_RATIOS,
         "split_boundaries": boundaries,
         "shuffle": False,
         "scaler": None,
-        "missing_value_policy": "require current and target PM2.5; retain older missing lags as NaN",
+        "missing_value_policy": "require current and target PM2.5; matched traffic modes also require traffic at forecast origin; retain older missing AQ lags as NaN",
         "parameters": PARAMETERS,
         "num_boost_round": NUM_BOOST_ROUND,
         "early_stopping_rounds": EARLY_STOPPING_ROUNDS,
