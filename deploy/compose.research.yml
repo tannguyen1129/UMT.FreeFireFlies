@@ -103,12 +103,15 @@ services:
       RESEARCH_ALERT_SMTP_SECURE: ${RESEARCH_ALERT_SMTP_SECURE:-true}
       RESEARCH_ALERT_SMTP_USER: ${RESEARCH_ALERT_SMTP_USER:-}
       RESEARCH_ALERT_SMTP_PASSWORD: ${RESEARCH_ALERT_SMTP_PASSWORD:-}
+      PROSPECTIVE_ALERT_HEALTH_PATH: /forecasts/health.json
       TZ: UTC
     depends_on:
       postgres:
         condition: service_healthy
       orion-ld:
         condition: service_started
+    volumes:
+      - prospective_forecasts:/forecasts:ro
     expose:
       - "3002"
     healthcheck:

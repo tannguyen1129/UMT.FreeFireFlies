@@ -9,6 +9,7 @@ import { ResearchCollectorService } from './research-collector.service';
 import { ResearchHealthController } from './research-health.controller';
 import { ResearchHealthService } from './research-health.service';
 import { ResearchAlertService } from './research-alert.service';
+import { ProspectiveAlertService } from './prospective-alert.service';
 import { TrafficObservation } from './entities/traffic-observation.entity';
 import { TrafficCollectorService } from './traffic-collector.service';
 
@@ -48,6 +49,7 @@ import { TrafficCollectorService } from './traffic-collector.service';
     ResearchCollectorService,
     ResearchHealthService,
     ResearchAlertService,
+    ProspectiveAlertService,
     TrafficCollectorService,
   ],
 })
