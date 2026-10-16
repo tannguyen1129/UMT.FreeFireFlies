@@ -40,6 +40,11 @@ def validate_protocol(protocol: dict[str, Any], frozen_at: datetime) -> None:
     evaluation_opens = parse_timestamp(protocol["future_window"]["evaluation_opens"])
     if frozen_at >= start:
         raise ValueError("protocol must be frozen before future start")
+    if not protocol["registration_history"] or any(
+        parse_timestamp(item["registered_at"]) >= start
+        for item in protocol["registration_history"]
+    ):
+        raise ValueError("every protocol registration must precede the future start")
     if (end - start).days != 30 or evaluation_opens != end.replace(hour=3):
         raise ValueError("future window must be 30 days with a three-hour target embargo")
     if [rule["primary_reason"] for rule in protocol["selector_rules"]] != EXPECTED_REASONS:
