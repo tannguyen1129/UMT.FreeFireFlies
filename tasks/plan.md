@@ -1,38 +1,35 @@
-# Implementation Plan: M5.3 Green-AQI v3 Evaluation
+# Implementation Plan: M5.3 Error and Slice Analysis
 
 ## Overview
-Freeze the preregistered 90-day `green-aqi-v3` snapshot and execute the locked F5-F7 rolling-origin evaluation for horizons 1h, 2h and 3h across all five registered models.
+Analyze the locked F5-F7 common test predictions without retraining or selecting models. Produce immutable, checksum-verified slice metrics and a paper-ready interpretation.
 
 ## Architecture Decisions
-- Reuse the immutable dataset builder and existing model containers.
-- Parameterize the shared forecast horizon once; all model runners import it.
-- Extend the rolling-origin summarizer through CLI arguments while preserving M5.2 defaults.
-- Keep the database collector running; the exclusive dataset cutoff fixes snapshot contents.
+- Compare residual dynamic ST-GNN directly with persistence on exact common prediction keys.
+- Join weather and AQ context at the target timestamp from immutable `green-aqi-v3`.
+- Predefine slices: grid, local hour bands, weekday/weekend, rain/no-rain, low/high wind, and observed PM2.5 bands.
+- Treat slice results as diagnostic; do not change the M5.3 promotion decision.
 
 ## Task List
 
-### Phase 1: Snapshot
-- [x] Verify sources, hourly coverage and cutoff quality.
-- [x] Build immutable `green-aqi-v3` and verify checksums/reproducibility.
+### Phase 1: Analysis contract
+- [ ] Lock slice definitions and validate exact paired keys.
+- [ ] Add focused tests for slice assignment and paired metrics.
 
-### Phase 2: Evaluation support
-- [x] Add tested 1h/2h/3h runner support.
-- [x] Add tested configurable F5-F7 rolling-origin summaries.
+### Phase 2: Analysis
+- [ ] Run all three horizons across F5-F7.
+- [ ] Produce immutable JSON/CSV artifacts with checksums.
 
-### Phase 3: Experiments
-- [x] Run five models for F5-F7 at each registered horizon.
-- [x] Produce common-key summaries and promotion decision for each horizon.
-
-### Checkpoint: Complete
-- [x] All artifacts pass their checksums.
-- [x] Required-horizon promotion gate is reported without test-guided tuning.
+### Phase 3: Reporting
+- [ ] Document strongest and weakest slices without post-hoc model tuning.
+- [ ] Verify artifacts and update the code graph.
 
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Missing hourly observations | Smaller common test set | Preserve missingness and compare only common prediction keys |
-| Long CPU training | Delayed completion | Run existing deterministic CPU containers sequentially and retain artifacts per run |
-| Existing dirty worktree | Accidental overwrite | Touch only M5.3 support files and generated dataset/experiment directories |
+| Small slice counts | Unstable conclusions | Report counts and avoid significance claims for sparse slices |
+| Multiple comparisons | Cherry-picking | Predefine all slices and publish the complete table |
+| Time-zone ambiguity | Wrong peak-hour labels | Use Asia/Ho_Chi_Minh for hour-of-day slices |
+| Missing context | Biased intersections | Require identical model keys, then report context exclusions |
 
 ## Open Questions
-- None; bounds, folds, models, metrics and promotion gate are locked in the protocol.
+- None; this is diagnostic analysis of already locked experiments.
