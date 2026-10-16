@@ -1,8 +1,14 @@
-# M5.3 Error/Slice Tasks
+# Safe Hybrid Prospective Validation
 
-- [x] Lock and test slice definitions.
-- [x] Validate paired persistence/dynamic prediction keys.
-- [x] Run slice analysis for horizons 1h, 2h and 3h.
-- [x] Write immutable JSON/CSV outputs and checksums.
-- [x] Document interpretation and limitations.
-- [x] Run final tests and graph update.
+- [x] Implement and test all nine explainable selector outcomes.
+- [x] Freeze Q95 H2/H3 from eligible historical train/validation only.
+- [x] Commit and hash the machine-readable preregistration.
+- [x] Audit collector health without inspecting future outcomes.
+
+## Freeze checkpoint
+- [x] Verify selector/protocol/manifests were frozen before the future start; otherwise move the dates forward.
+
+## After the untouched 30-day window
+- [ ] Build and verify the immutable future dataset.
+- [ ] Run persistence, raw dynamic and hybrid on exact common keys.
+- [ ] Execute the one-shot all-criteria gate and publish every result.
