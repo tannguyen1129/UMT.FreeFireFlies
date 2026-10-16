@@ -84,3 +84,15 @@ The seven-day T2 preflight uses a 30-minute cadence: 22 grids × 48 cycles × 7
 days = 7,392 expected requests. This remains below the current 20,000 monthly
 free allowance with operational headroom. Sustained collection will switch to
 hourly cadence unless a paid quota is approved.
+
+## Seven-day matched pilot result — 16 October 2026
+
+Collection completed with 7,392 observations and 3,674 fully matched hourly
+origins across the 22 supported grids. The A0-versus-dynamic-flow XGBoost pilot
+found no positive predictive evidence at 1h, 2h or 3h. The 1h MAE improvement
+was only 0.0015 and its paired hourly-block bootstrap confidence interval
+included zero; 2h predictions were unchanged and 3h point metrics were worse.
+
+This is recorded as a null pilot rather than a negative causal claim. No further
+feature selection or tuning may use this seven-day test window. See
+`TRAFFIC_MATCHED_ABLATION.md` for the locked design, metrics and limitations.
