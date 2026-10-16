@@ -7,6 +7,7 @@ from pathlib import Path
 from prospective_forecast import (
     FUTURE_END,
     FUTURE_START,
+    create_degraded_record,
     hourly_slots,
     immutable_write,
     latest_causal,
@@ -61,6 +62,16 @@ class ProspectiveForecastContractTest(unittest.TestCase):
         ]
         self.assertEqual(latest_causal(rows, slot, timedelta(minutes=45))["value"], 2)
         self.assertIsNone(latest_causal(rows[:1], slot, timedelta(minutes=30)))
+
+    def test_dynamic_failure_still_emits_explained_persistence(self):
+        origin = FUTURE_START
+        grid = {"points": [{"id": "G1"}]}
+        aq_rows = {"G1": [{"observed_at": origin - timedelta(minutes=5), "pm2_5": 20.0}]}
+        record = create_degraded_record(origin, grid, aq_rows, "weather unavailable")
+        self.assertEqual(len(record["predictions"]), 3)
+        self.assertEqual(record["predictions"][0]["primary_reason"], "baseline_required_h1")
+        self.assertEqual(record["predictions"][1]["primary_reason"], "baseline_dynamic_unavailable")
+        self.assertTrue(all(row["hybrid_prediction"] == 20.0 for row in record["predictions"]))
 
 
 if __name__ == "__main__":

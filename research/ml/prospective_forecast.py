@@ -276,6 +276,68 @@ def create_record(
     }
 
 
+def create_degraded_record(
+    origin: datetime,
+    grid: dict[str, Any],
+    aq_rows: dict[str, list[dict[str, Any]]],
+    reason: str,
+) -> dict[str, Any]:
+    from safe_selector import select_forecast
+
+    predictions: list[dict[str, Any]] = []
+    provenance: list[dict[str, str]] = []
+    for point in sorted(grid["points"], key=lambda value: value["id"]):
+        node = point["id"]
+        aq = latest_causal(aq_rows.get(node, []), origin, MAX_AQ_AGE)
+        current = None if aq is None else aq["pm2_5"]
+        if aq is not None:
+            provenance.append(
+                {
+                    "grid_point_code": node,
+                    "slot": origin.isoformat(),
+                    "aq_source_observed_at": aq["observed_at"].isoformat(),
+                }
+            )
+        for horizon in (1, 2, 3):
+            decision = select_forecast(
+                horizon_hours=horizon,
+                origin_timestamp=origin,
+                origin_observed_at=origin if aq is not None else None,
+                origin_pm25=current,
+                persistence_prediction=current,
+                dynamic_prediction=None,
+                dynamic_available=False,
+                selector_manifest_valid=True,
+                correction_q95=0.0,
+                provenance={"grid_point_code": node, "degraded_reason": reason},
+            )
+            predictions.append(
+                {
+                    "grid_point_code": node,
+                    "horizon_hours": horizon,
+                    "forecast_origin": origin.isoformat(),
+                    "target_timestamp": (origin + timedelta(hours=horizon)).isoformat(),
+                    "persistence_prediction": current,
+                    "dynamic_prediction": None,
+                    "hybrid_prediction": decision["prediction"],
+                    "selected_model": decision["selected_model"],
+                    "primary_reason": decision["primary_reason"],
+                    "secondary_flags": decision["secondary_flags"],
+                    "explanation_vi": decision["explanation_vi"],
+                }
+            )
+    return {
+        "schema_version": "safe-selector-prospective-forecast-v1",
+        "forecast_origin": origin.isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "blinded": True,
+        "run_status": "degraded",
+        "degraded_reason": reason,
+        "input_provenance": provenance,
+        "predictions": predictions,
+    }
+
+
 def database_connection() -> Any:
     import psycopg
 
@@ -327,13 +389,17 @@ def run_origin(
     nodes = sorted(point["id"] for point in grid["points"])
     with database_connection() as connection:
         aq_rows = fetch_aq(connection, nodes, slots)
-    weather_rows = {
-        point["id"]: fetch_open_meteo(point, slots)
-        for point in sorted(grid["points"], key=lambda value: value["id"])
-    }
-    record = create_record(
-        origin, grid, aq_rows, weather_rows, model_root, model_manifest, selector_manifest
-    )
+    try:
+        weather_rows = {
+            point["id"]: fetch_open_meteo(point, slots)
+            for point in sorted(grid["points"], key=lambda value: value["id"])
+        }
+        record = create_record(
+            origin, grid, aq_rows, weather_rows, model_root, model_manifest, selector_manifest
+        )
+        record["run_status"] = "ok"
+    except Exception as error:
+        record = create_degraded_record(origin, grid, aq_rows, str(error))
     immutable_write(destination, record)
     return destination
 
@@ -369,9 +435,10 @@ def main(argv: list[str]) -> int:
                     args.model_manifest,
                     args.selector_manifest,
                 )
+                run_status = load_json(path).get("run_status", "ok")
                 atomic_health(
                     health_path,
-                    {"status": "ok", "checked_at": now.isoformat(), "latest_origin": origin.isoformat(), "artifact": path.name},
+                    {"status": run_status, "checked_at": now.isoformat(), "latest_origin": origin.isoformat(), "artifact": path.name},
                 )
             except Exception as error:
                 atomic_health(
