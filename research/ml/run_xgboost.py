@@ -20,6 +20,7 @@ import pyarrow.parquet as pq
 import xgboost as xgb
 
 from run_persistence import (
+    HORIZON_HOURS,
     SEED,
     SPLIT_RATIOS,
     calculate_metrics,
@@ -32,7 +33,6 @@ from run_persistence import (
 
 MODEL_NAME = "B1 XGBoost"
 MODEL_VERSION = "xgboost-v1"
-HORIZON_HOURS = 1
 AQ_LAGS = (0, 1, 2, 3, 6, 12, 24)
 WEATHER_FEATURES = (
     "temperature",
@@ -128,10 +128,11 @@ def build_examples(
     expected_step = timedelta(hours=1)
 
     for grid, rows in grouped.items():
-        for target_index in range(1, len(rows)):
+        for target_index in range(HORIZON_HOURS, len(rows)):
             target = rows[target_index]
-            current = rows[target_index - 1]
-            if target["timestamp"] - current["timestamp"] != expected_step:
+            current_index = target_index - HORIZON_HOURS
+            current = rows[current_index]
+            if target["timestamp"] - current["timestamp"] != expected_step * HORIZON_HOURS:
                 raise RuntimeError(f"non-hourly sequence for {grid}")
             if target["is_missing"] or current["is_missing"]:
                 continue
@@ -141,7 +142,7 @@ def build_examples(
 
             values: list[float] = []
             for lag in AQ_LAGS:
-                lag_index = target_index - 1 - lag
+                lag_index = current_index - lag
                 if lag_index < 0 or rows[lag_index]["is_missing"]:
                     values.append(math.nan)
                 else:
@@ -155,9 +156,12 @@ def build_examples(
             values.extend(1.0 if candidate == grid else 0.0 for candidate in grids)
             if len(values) != len(names):
                 raise AssertionError("feature vector length mismatch")
+            split = split_map.get(target["timestamp"], "excluded")
+            if split == "excluded":
+                continue
             examples.append(
                 {
-                    "split": split_map[target["timestamp"]],
+                    "split": split,
                     "grid_point_code": grid,
                     "input_timestamp": current["timestamp"],
                     "target_timestamp": target["timestamp"],

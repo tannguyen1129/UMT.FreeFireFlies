@@ -23,11 +23,13 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from run_persistence import (
+    HORIZON_HOURS,
     SEED,
     SPLIT_RATIOS,
     calculate_metrics,
     canonical_json,
     sha256,
+    sequence_bounds,
     target_split_map,
     verify_dataset,
 )
@@ -35,7 +37,6 @@ from run_persistence import (
 
 MODEL_NAME = "B3 Static ST-GNN"
 MODEL_VERSION = "static-stgnn-v1"
-HORIZON_HOURS = 1
 SEQUENCE_LENGTH = 24
 K_NEIGHBORS = 4
 GRAPH_HIDDEN_SIZE = 32
@@ -226,10 +227,14 @@ def build_examples(
     split_map, boundaries = target_split_map(split_input)
     examples: list[dict[str, Any]] = []
     expected_duration = timedelta(hours=SEQUENCE_LENGTH)
-    for target_index in range(SEQUENCE_LENGTH, len(timestamps)):
+    first_target = SEQUENCE_LENGTH + HORIZON_HOURS - 1
+    for target_index in range(first_target, len(timestamps)):
         target_timestamp = timestamps[target_index]
-        input_timestamps = timestamps[target_index - SEQUENCE_LENGTH : target_index]
-        if target_timestamp - input_timestamps[0] != expected_duration:
+        start, end = sequence_bounds(target_index, SEQUENCE_LENGTH)
+        input_timestamps = timestamps[start:end]
+        if target_timestamp - input_timestamps[-1] != timedelta(hours=HORIZON_HOURS):
+            raise RuntimeError(f"incorrect forecast horizon ending {target_timestamp}")
+        if input_timestamps[-1] - input_timestamps[0] != expected_duration - timedelta(hours=1):
             raise RuntimeError(f"non-hourly graph sequence ending {target_timestamp}")
         if any(aq[(node, target_timestamp)]["is_missing"] for node in nodes):
             continue
@@ -245,9 +250,12 @@ def build_examples(
             for timestamp in input_timestamps
         ]
         targets = [float(aq[(node, target_timestamp)]["pm2_5"]) for node in nodes]
+        split = split_map.get(target_timestamp, "excluded")
+        if split == "excluded":
+            continue
         examples.append(
             {
-                "split": split_map[target_timestamp],
+                "split": split,
                 "input_timestamp": input_timestamps[-1],
                 "target_timestamp": target_timestamp,
                 "features": features,

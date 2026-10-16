@@ -24,11 +24,13 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from run_persistence import (
+    HORIZON_HOURS,
     SEED,
     SPLIT_RATIOS,
     calculate_metrics,
     canonical_json,
     sha256,
+    sequence_bounds,
     target_split_map,
     verify_dataset,
 )
@@ -36,7 +38,6 @@ from run_persistence import (
 
 MODEL_NAME = "B2 LSTM"
 MODEL_VERSION = "lstm-v1"
-HORIZON_HOURS = 1
 SEQUENCE_LENGTH = 24
 HIDDEN_SIZE = 64
 NUM_LAYERS = 2
@@ -153,9 +154,13 @@ def build_examples(
     expected_step = timedelta(hours=1)
 
     for grid, rows in grouped.items():
-        for target_index in range(SEQUENCE_LENGTH, len(rows)):
+        first_target = SEQUENCE_LENGTH + HORIZON_HOURS - 1
+        for target_index in range(first_target, len(rows)):
             target = rows[target_index]
-            sequence = rows[target_index - SEQUENCE_LENGTH : target_index]
+            start, end = sequence_bounds(target_index, SEQUENCE_LENGTH)
+            sequence = rows[start:end]
+            if target["timestamp"] - sequence[-1]["timestamp"] != expected_step * HORIZON_HOURS:
+                raise RuntimeError(f"incorrect forecast horizon for {grid}")
             if target["is_missing"] or any(row["is_missing"] for row in sequence):
                 continue
             if any(
@@ -174,9 +179,12 @@ def build_examples(
                 feature_sequence.append(row_features(aq, weather_row, grid, grids))
             if not valid:
                 continue
+            split = split_map.get(target["timestamp"], "excluded")
+            if split == "excluded":
+                continue
             examples.append(
                 {
-                    "split": split_map[target["timestamp"]],
+                    "split": split,
                     "grid_point_code": grid,
                     "input_timestamp": sequence[-1]["timestamp"],
                     "target_timestamp": target["timestamp"],

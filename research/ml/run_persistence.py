@@ -40,6 +40,14 @@ SEED = 42
 SPLIT_RATIOS = {"train": 0.70, "validation": 0.15, "test": 0.15}
 
 
+def sequence_bounds(
+    target_index: int, sequence_length: int, horizon_hours: int = HORIZON_HOURS
+) -> tuple[int, int]:
+    """Return the half-open input window ending at the forecast origin."""
+    end = target_index - horizon_hours + 1
+    return end - sequence_length, end
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-dir", required=True, type=Path)
@@ -181,11 +189,12 @@ def create_predictions(
                 raise RuntimeError(f"non-hourly sequence for {grid} at {input_timestamp}")
             if current_value is None or target_value is None:
                 continue
-            if split_map[target_timestamp] == "excluded":
+            split = split_map.get(target_timestamp, "excluded")
+            if split == "excluded":
                 continue
             predictions.append(
                 {
-                    "split": split_map[target_timestamp],
+                    "split": split,
                     "grid_point_code": grid,
                     "input_timestamp": input_timestamp,
                     "target_timestamp": target_timestamp,
