@@ -154,10 +154,18 @@ export class ProspectiveAlertService
   }
 
   onApplicationBootstrap(): void {
-    if (!this.enabled || !this.mailer) return;
+    if (!this.enabled || !this.mailer) {
+      this.log('log', 'prospective_email_alerts_disabled', {});
+      return;
+    }
     void this.check();
     this.timer = setInterval(() => void this.check(), this.intervalMs);
     this.timer.unref();
+    this.log('log', 'prospective_email_alerts_started', {
+      health_path: this.healthPath,
+      interval_seconds: this.intervalMs / 1000,
+      reminder_minutes: this.reminderMs / 60_000,
+    });
   }
 
   onApplicationShutdown(): void {
