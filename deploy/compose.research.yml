@@ -169,6 +169,16 @@ services:
         condition: service_healthy
       collector:
         condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json; from datetime import datetime,timezone; d=json.load(open('/forecasts/health.json')); age=(datetime.now(timezone.utc)-datetime.fromisoformat(d['checked_at'])).total_seconds(); raise SystemExit(0 if d['status'] in ('waiting','ok') and age < 180 else 1)"
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - app
       - data
