@@ -1,0 +1,89 @@
+# Safe selector v1 — one-shot prospective evaluation
+
+Registered before `evaluation_opens` (`2026-11-16T03:00:00Z`). The evaluator
+(`research/ml/evaluate_safe_selector.py`) and this procedure are committed before
+any future-window outcome is fetched, joined or inspected. The frozen protocol
+(`research/ml/protocols/safe-selector-v1.json`, SHA256 `79f89529…b7a7`) is not
+modified.
+
+## Pre-evaluation state (read-only, no outcomes)
+
+Checked `2026-11-15T20:45Z` with the evaluator's integrity functions only:
+
+- protocol, selector manifest, model manifest, model artifacts and selector source
+  checksums: pass;
+- 717 of 720 origins written at that time (the remaining three are scheduled for
+  21:00–23:00 UTC); 716 `ok`, 1 `degraded` (`2026-11-02T15:00Z`);
+- no outcome fields in artifacts and no feature timestamp after its origin;
+- replaying the frozen selector on all 53,775 stored predictions: 0 mismatches;
+- all 17,925 h1 hybrid predictions are byte-equal to persistence.
+
+## Interpretation fixed before evaluation
+
+These choices resolve details the spec leaves implicit. They are fixed here and
+must not change after outcomes are seen.
+
+| Item | Rule |
+|---|---|
+| Outcome | `pm2_5` of the whole-hour row in `green-aqi-v4-future/air_quality.parquet` at `target_timestamp`; rows with `is_missing=true` have no outcome. Same definition as `green-aqi-v3`, which produced the Q95 thresholds. |
+| Valid keys | Per horizon, the exact intersection where persistence, dynamic and hybrid are all finite and the outcome exists. The degraded origin (no dynamic prediction) is therefore excluded for all comparators; it is still counted in reason counts. |
+| Missing origins | Reported in `integrity.missing_origins`; they contribute no keys. Not a gate failure by themselves. |
+| Weekly blocks | Assigned by forecast origin, using the four blocks in the protocol. The final two days count only in pooled metrics. |
+| Grid majority | Wins counted over all 25 grids; a grid with no valid keys is not a win. |
+| High-PM2.5 slice | Origin PM2.5 = persistence prediction ≥ 35 µg/m³, evaluated at h2 and h3. If the slice is empty the gate fails (safety not demonstrated). |
+| Bootstrap | Mean per-target-timestamp difference of absolute errors (hybrid − persistence), 10,000 percentile draws, seed `42 + horizon`, same function as the traffic pilot (`summarize_traffic_ablation.bootstrap_mean_ci`). |
+| Gate 7 | Fails on any checksum mismatch, outcome field in an artifact, origin/blinding mismatch, feature after origin, artifact outside the window, or any selector-replay mismatch. |
+
+Known limitation, recorded and not corrected: the live persistence input is the
+latest OpenWeather *current* observation at most 45 minutes before the origin,
+whereas outcomes are OpenWeather *history* whole-hour values. Both comparators
+that use persistence share this offset; it is reported, not tuned.
+
+## Procedure (run once, after `2026-11-16T03:00:00Z`)
+
+```bash
+cd /opt/green-aqi/src/UMT.FreeFireFlies
+C="docker compose --env-file deploy/.env -f deploy/compose.research.yml --profile tools"
+
+# 1. Fetch whole-hour AQ outcomes for the targets (history endpoint, idempotent).
+$C run --rm backfill --start-date 2026-10-17 --end-date 2026-11-17 \
+  --grid-version hcmc-grid-v1 --source air-quality --batch-size 2
+
+# 2. Freeze the outcome snapshot (immutable; exits if it already exists with other bytes).
+$C run --rm dataset-builder --dataset-id green-aqi-v4-future \
+  --grid-version hcmc-grid-v1 \
+  --start-time 2026-10-17T00:00:00Z --end-time 2026-11-16T03:00:00Z \
+  --aq-source openweathermap --weather-source open-meteo \
+  --git-commit "$(git rev-parse HEAD)"
+
+# 3. Evaluate once. Refuses before the embargo and if the output already exists.
+R=$PWD
+docker run --rm --network none --entrypoint python \
+  -v "$R/research/ml:/app:ro" -v "$R/experiments:/experiments" \
+  -v "$R/datasets:/datasets:ro" \
+  -v green-aqi-research_prospective_forecasts:/forecasts:ro \
+  -w /app green-aqi-research-prospective-forecast:latest \
+  /app/evaluate_safe_selector.py \
+  --selector-dir /experiments/safe-selector-v1 \
+  --dataset-dir /datasets/green-aqi-v4-future \
+  --output-dir /experiments/safe-selector-v1-future-evaluation \
+  --git-commit "$(git rev-parse HEAD)"
+```
+
+Before step 3, confirm only completeness (row counts and `is_missing` rate in
+`datasets/green-aqi-v4-future/metadata.json`); do not look at PM2.5 values.
+
+The result is `experiments/safe-selector-v1-future-evaluation/evaluation.json`
+with its checksum. `supported` is true only if all seven gates pass; otherwise
+it is a valid null result and the protocol's failure policy applies.
+
+## Tests
+
+```bash
+docker run --rm --network none --entrypoint python -v "$PWD/research/ml:/app:ro" -w /app \
+  green-aqi-research-prospective-forecast:latest -m unittest test_evaluate_safe_selector
+```
+
+Synthetic fixtures cover: all gates passing, embargo refusal, tampered hybrid
+(replay mismatch), feature after origin, missing origin, a worse selector (null
+result) and a wrong protocol checksum.
