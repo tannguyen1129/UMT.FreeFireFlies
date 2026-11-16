@@ -10,7 +10,7 @@ import nodemailer, { Transporter } from "nodemailer";
 import { dirname } from "path";
 
 const FUTURE_START_MS = Date.parse("2026-11-17T00:00:00Z");
-const FUTURE_END_MS = Date.parse("2026-12-01T00:00:00Z");
+const FUTURE_END_MS = Date.parse("2026-12-15T00:00:00Z");
 const STARTUP_GRACE_MS = 10 * 60_000;
 const STALE_AFTER_MS = 3 * 60_000;
 

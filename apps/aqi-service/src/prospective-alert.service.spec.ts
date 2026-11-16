@@ -59,14 +59,14 @@ describe("prospective forecast alert policy", () => {
   it("treats waiting after the future window as finished, not an incident", () => {
     expect(
       classifyProspectiveHealth(
-        { status: "waiting", checked_at: "2026-12-01T01:00:00Z" },
-        new Date("2026-12-01T01:00:30Z").getTime(),
+        { status: "waiting", checked_at: "2026-12-15T01:00:00Z" },
+        new Date("2026-12-15T01:00:30Z").getTime(),
       ),
     ).toBeNull();
     expect(
       classifyProspectiveHealth(
-        { status: "waiting", checked_at: "2026-11-30T23:59:30Z" },
-        new Date("2026-11-30T23:59:50Z").getTime(),
+        { status: "waiting", checked_at: "2026-12-14T23:59:30Z" },
+        new Date("2026-12-14T23:59:50Z").getTime(),
       ),
     ).toBe("waiting_after_start");
   });

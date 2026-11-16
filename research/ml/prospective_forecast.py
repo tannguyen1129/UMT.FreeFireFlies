@@ -21,7 +21,7 @@ from typing import Any
 # v1 window (2026-10-17 .. 2026-11-16) is closed; artifacts live in /forecasts/origins.
 # v2 confirmation window, protocols/safe-selector-v2-prospective.json.
 FUTURE_START = datetime(2026, 11, 17, tzinfo=timezone.utc)
-FUTURE_END = datetime(2026, 12, 1, tzinfo=timezone.utc)
+FUTURE_END = datetime(2026, 12, 15, tzinfo=timezone.utc)
 SELECTOR_ID = "safe-selector-v2-inverted"
 HIGH_ORIGIN_PM25 = 35.0
 SEQUENCE_HOURS = 24
