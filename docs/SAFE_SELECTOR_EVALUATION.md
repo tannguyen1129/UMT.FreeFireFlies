@@ -88,6 +88,33 @@ Synthetic fixtures cover: all gates passing, embargo refusal, tampered hybrid
 (replay mismatch), feature after origin, missing origin, a worse selector (null
 result) and a wrong protocol checksum.
 
+## Result (run 2026-11-16T03:2xZ, evaluator commit 9336f48)
+
+Run decision: evaluated on 2026-11-16 without waiting for the 2026-11-16 day
+backfill. Outcomes for 2026-11-16 00:00-02:00 UTC (75 AQ rows) were therefore
+missing and, per the rule above, 150 keys of the last three origins were
+excluded (h1 17,950 / h2 17,925 / h3 17,900 valid keys). Weather rows are all
+missing in v4 and are not used.
+
+Output: `experiments/safe-selector-v1-future-evaluation/evaluation.json`
+(SHA256 `f199e546...a0b8`). **supported = false (null result).**
+
+| Gate | Result |
+|---|---|
+| h2_h3_pooled_better_than_persistence | fail |
+| h2_h3_mae_bootstrap_ci_below_zero | fail |
+| h2_h3_weekly_and_grid_majority | fail (0/4 weeks, 0/25 grids) |
+| high_origin_pm25_safety | fail (hybrid = persistence, but worse than raw dynamic) |
+| raw_dynamic_benefit_retention | fail |
+| h1_byte_equal_persistence | pass |
+| artifact_integrity_and_no_leakage | pass (720/720 origins, 0 replay mismatches) |
+
+Pooled MAE (persistence / raw dynamic / hybrid): h2 4.152 / 4.916 / 5.018,
+h3 4.589 / 5.576 / 5.743. Hybrid minus persistence MAE 95% CI: h2
+[0.770, 0.964], h3 [1.031, 1.281].
+
+Per the failure policy, the selector is not retuned on this window; any
+revision requires a new preregistration and a later untouched window.
 ## Follow-up: safe-selector v2 temporal hold-out (registered 2026-11-16)
 
 Exploratory, post-hoc analysis of the scored v1 window
