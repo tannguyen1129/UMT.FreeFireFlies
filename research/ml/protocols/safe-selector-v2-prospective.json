@@ -1,0 +1,55 @@
+{
+  "protocol_id": "safe-selector-v2-prospective-confirmation",
+  "status": "frozen",
+  "registered_before": "2026-11-17T00:00:00Z",
+  "motivation": {
+    "v1_prospective": "null result, evaluation.json SHA256 f199e5467d10eb51ddde71efb0f32a63fa3911716fdf2e3421223bdc7794a0b8",
+    "v2_holdout": "supported 7/7 on Oct-Dec 2023-2025 (retrospective), evaluation.json SHA256 82f49795a1fdc4a94a8a9cb96b222774351291da4e2d276d7c82d87698248c26",
+    "source_diagnosis": "Measured 2026-11-16 before registration: the OWM 'current' value read at time T equals the air_pollution/history value of the nearest whole hour as first published (it switches about 30 min before the hour), but history values are revised afterwards (only 0-53% of hours unchanged when re-fetched hours to days later; MAE of the revision 1-5 ug/m3). The v1 offset (MAE 3.46) is this revision, not a clock or endpoint error, so it cannot be removed on the input side in real time."
+  },
+  "selector": {
+    "id": "safe-selector-v2-inverted",
+    "rules": "identical to safe-selector-v2-holdout.json: h1 persistence; h2/h3 dynamic when origin PM2.5 >= 35, else persistence",
+    "implementation": "research/ml/prospective_forecast.py select_v2 (tested equal to evaluate_selector_v2_holdout.v2_select)"
+  },
+  "models": {
+    "model_manifest": "experiments/safe-selector-v1/model-manifest.json",
+    "model_manifest_sha256": "a4720114e57f4310e59f35d99239effa51a4f1d248ea3c0a7d834cceaaa431d9",
+    "retraining": false
+  },
+  "future_window": {
+    "origin_start_inclusive": "2026-11-17T00:00:00Z",
+    "origin_end_exclusive": "2026-12-01T00:00:00Z",
+    "evaluation_opens": "2026-12-01T03:00:00Z",
+    "artifacts": "prospective_forecasts volume, origins-v2/, immutable and blinded"
+  },
+  "outcomes": {
+    "primary": {
+      "id": "first_release",
+      "definition": "PM2.5 at target T = the latest live openweathermap row (source_observed_at minute != 0) with source_observed_at in [T - 45 min, T], i.e. the same rule the runner uses for its input at slot T. Inputs and outcome then come from the same first-published series.",
+      "freeze": "exported once from the database after evaluation_opens into an immutable checksummed snapshot before scoring"
+    },
+    "secondary_non_gating": {
+      "id": "revised_history",
+      "definition": "whole-hour air_pollution/history value backfilled after evaluation_opens (the v1 outcome definition); reported, not gated"
+    }
+  },
+  "valid_keys": "per horizon, the exact intersection where persistence, dynamic and v2 are finite and the primary outcome exists; degraded origins are reported and contribute no dynamic keys",
+  "comparators": ["persistence", "residual-dynamic-stgnn", "safe-selector-v2"],
+  "metrics": {"primary": "MAE", "secondary": ["RMSE", "R2"], "bootstrap": "95% percentile CI of mean per-target-timestamp MAE delta (v2 - persistence), 10000 draws, seed 42+horizon"},
+  "blocks": [["2026-11-17T00:00:00Z", "2026-11-24T00:00:00Z"], ["2026-11-24T00:00:00Z", "2026-12-01T00:00:00Z"]],
+  "success_gates": [
+    {"id": "h2_h3_pooled_better_than_persistence", "requirement": "At h2 and h3: v2 MAE and RMSE lower, R2 higher than persistence."},
+    {"id": "h2_h3_mae_bootstrap_ci_below_zero", "requirement": "At h2 and h3: 95% CI of v2 minus persistence MAE entirely below zero."},
+    {"id": "h2_h3_block_and_grid_majority", "requirement": "At h2 and h3: v2 MAE beats persistence in both weeks and in at least 13 of 25 grids."},
+    {"id": "high_origin_pm25_safety", "requirement": "At h2 and h3: origin PM2.5 >= 35 slice non-empty and v2 MAE not above persistence MAE. An empty slice fails the gate."},
+    {"id": "raw_dynamic_benefit_retention", "requirement": "At h2 and h3: v2 pooled MAE no more than 1% above raw dynamic."},
+    {"id": "h1_byte_equal_persistence", "requirement": "All h1 v2 predictions equal persistence."},
+    {"id": "artifact_integrity_and_no_leakage", "requirement": "Model checksums pass, no outcome field in artifacts, every input at or before its origin, every artifact inside the window, selector replay has zero mismatches."}
+  ],
+  "known_limitations": [
+    "Models were trained on revised history; live inputs are first-release values (train/serve skew, not corrected).",
+    "Two weeks in November may contain few origins with PM2.5 >= 35; then the safety gate fails by design."
+  ],
+  "failure_policy": "Any failed gate is a null result for this confirmation and is reported with the hold-out result; no retuning on this window."
+}

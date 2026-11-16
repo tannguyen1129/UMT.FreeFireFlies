@@ -6,30 +6,30 @@ import {
 } from "./prospective-alert.service";
 
 describe("prospective forecast alert policy", () => {
-  const now = new Date("2026-10-17T01:10:00Z").getTime();
+  const now = new Date("2026-11-17T01:10:00Z").getTime();
 
   it("alerts on sustained retry, degraded, error and stale health", () => {
     expect(
       classifyProspectiveHealth(
-        { status: "retrying", checked_at: "2026-10-17T01:09:30Z", attempts: 4 },
+        { status: "retrying", checked_at: "2026-11-17T01:09:30Z", attempts: 4 },
         now,
       ),
     ).toBeNull();
     expect(
       classifyProspectiveHealth(
-        { status: "retrying", checked_at: "2026-10-17T01:09:30Z", attempts: 5 },
+        { status: "retrying", checked_at: "2026-11-17T01:09:30Z", attempts: 5 },
         now,
       ),
     ).toBe("retrying");
     expect(
       classifyProspectiveHealth(
-        { status: "degraded", checked_at: "2026-10-17T01:09:30Z" },
+        { status: "degraded", checked_at: "2026-11-17T01:09:30Z" },
         now,
       ),
     ).toBe("degraded");
     expect(
       classifyProspectiveHealth(
-        { status: "ok", checked_at: "2026-10-17T01:00:00Z" },
+        { status: "ok", checked_at: "2026-11-17T01:00:00Z" },
         now,
       ),
     ).toBe("stale");
@@ -39,19 +39,19 @@ describe("prospective forecast alert policy", () => {
     expect(
       classifyProspectiveHealth(
         null,
-        new Date("2026-10-16T23:00:00Z").getTime(),
+        new Date("2026-11-16T23:00:00Z").getTime(),
       ),
     ).toBeNull();
     expect(
       classifyProspectiveHealth(
         null,
-        new Date("2026-10-17T00:09:59Z").getTime(),
+        new Date("2026-11-17T00:09:59Z").getTime(),
       ),
     ).toBeNull();
     expect(
       classifyProspectiveHealth(
         null,
-        new Date("2026-10-17T00:10:00Z").getTime(),
+        new Date("2026-11-17T00:10:00Z").getTime(),
       ),
     ).toBe("missing");
   });
@@ -59,14 +59,14 @@ describe("prospective forecast alert policy", () => {
   it("treats waiting after the future window as finished, not an incident", () => {
     expect(
       classifyProspectiveHealth(
-        { status: "waiting", checked_at: "2026-11-16T01:00:00Z" },
-        new Date("2026-11-16T01:00:30Z").getTime(),
+        { status: "waiting", checked_at: "2026-12-01T01:00:00Z" },
+        new Date("2026-12-01T01:00:30Z").getTime(),
       ),
     ).toBeNull();
     expect(
       classifyProspectiveHealth(
-        { status: "waiting", checked_at: "2026-11-15T23:59:30Z" },
-        new Date("2026-11-15T23:59:50Z").getTime(),
+        { status: "waiting", checked_at: "2026-11-30T23:59:30Z" },
+        new Date("2026-11-30T23:59:50Z").getTime(),
       ),
     ).toBe("waiting_after_start");
   });
@@ -74,11 +74,11 @@ describe("prospective forecast alert policy", () => {
   it("builds Vietnamese incident and recovery email content", () => {
     const incident = buildProspectiveEmail("degraded", false, {
       status: "degraded",
-      checked_at: "2026-10-17T01:09:30Z",
-      latest_origin: "2026-10-17T01:00:00Z",
+      checked_at: "2026-11-17T01:09:30Z",
+      latest_origin: "2026-11-17T01:00:00Z",
     });
     expect(incident.subject).toContain("[DỰ BÁO DEGRADED]");
-    expect(incident.text).toContain("2026-10-17T01:00:00Z");
+    expect(incident.text).toContain("2026-11-17T01:00:00Z");
     const recovery = buildProspectiveEmail(null, true, { status: "ok" });
     expect(recovery.subject).toContain("[ĐÃ PHỤC HỒI]");
   });

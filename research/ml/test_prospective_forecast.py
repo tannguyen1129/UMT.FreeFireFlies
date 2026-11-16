@@ -13,6 +13,7 @@ from prospective_forecast import (
     latest_causal,
     prospective_origin,
     retry_call,
+    select_v2,
     should_finalize_degraded,
     validate_blinded_record,
 )
@@ -24,7 +25,7 @@ UTC = timezone.utc
 class ProspectiveForecastContractTest(unittest.TestCase):
     def test_origin_is_latest_whole_hour_inside_frozen_window(self):
         self.assertEqual(
-            prospective_origin(datetime(2026, 10, 17, 0, 5, tzinfo=UTC)),
+            prospective_origin(FUTURE_START + timedelta(minutes=5)),
             FUTURE_START,
         )
         self.assertIsNone(prospective_origin(FUTURE_START - timedelta(seconds=1)))
@@ -74,6 +75,14 @@ class ProspectiveForecastContractTest(unittest.TestCase):
         self.assertEqual(record["predictions"][0]["primary_reason"], "baseline_required_h1")
         self.assertEqual(record["predictions"][1]["primary_reason"], "baseline_dynamic_unavailable")
         self.assertTrue(all(row["hybrid_prediction"] == 20.0 for row in record["predictions"]))
+
+    def test_v2_rule_matches_the_validated_holdout_rule(self):
+        from evaluate_selector_v2_holdout import v2_select
+        for h in (1, 2, 3):
+            for p, d in ((10.0, 12.0), (34.99, 50.0), (35.0, 30.0), (80.0, 70.0)):
+                value, _, reason = select_v2(h, p, d)
+                self.assertEqual((value, reason), v2_select(h, p, d))
+        self.assertEqual(select_v2(2, 35.0, 30.0)[1], "residual-dynamic-stgnn")
 
     def test_degraded_artifact_is_delayed_until_45_minute_deadline(self):
         origin = FUTURE_START

@@ -18,8 +18,12 @@ from pathlib import Path
 from typing import Any
 
 
-FUTURE_START = datetime(2026, 10, 17, tzinfo=timezone.utc)
-FUTURE_END = datetime(2026, 11, 16, tzinfo=timezone.utc)
+# v1 window (2026-10-17 .. 2026-11-16) is closed; artifacts live in /forecasts/origins.
+# v2 confirmation window, protocols/safe-selector-v2-prospective.json.
+FUTURE_START = datetime(2026, 11, 17, tzinfo=timezone.utc)
+FUTURE_END = datetime(2026, 12, 1, tzinfo=timezone.utc)
+SELECTOR_ID = "safe-selector-v2-inverted"
+HIGH_ORIGIN_PM25 = 35.0
 SEQUENCE_HOURS = 24
 FORBIDDEN_OUTCOME_FIELDS = {"y_true", "absolute_error", "squared_error", "mae", "rmse", "r2"}
 MAX_AQ_AGE = timedelta(minutes=45)
@@ -59,6 +63,22 @@ def prospective_origin(now: datetime) -> datetime | None:
     now = now.astimezone(timezone.utc)
     origin = now.replace(minute=0, second=0, microsecond=0)
     return origin if FUTURE_START <= origin < FUTURE_END else None
+
+
+def select_v2(horizon: int, persistence: float, dynamic: float) -> tuple[float, str, str]:
+    """Same rule as evaluate_selector_v2_holdout.v2_select (validated on the 2023-2025 hold-out)."""
+    if horizon == 1:
+        return persistence, "persistence", "persistence_h1"
+    if persistence >= HIGH_ORIGIN_PM25:
+        return dynamic, "residual-dynamic-stgnn", "dynamic_high_origin_pm25"
+    return persistence, "persistence", "persistence_below_threshold"
+
+
+EXPLANATIONS_V2_VI = {
+    "persistence_h1": "Dự báo 1 giờ luôn dùng giá trị hiện tại (persistence).",
+    "dynamic_high_origin_pm25": "PM2.5 hiện tại >= 35 µg/m³: dùng mô hình ST-GNN động.",
+    "persistence_below_threshold": "PM2.5 hiện tại < 35 µg/m³: dùng giá trị hiện tại (persistence).",
+}
 
 
 def hourly_slots(origin: datetime) -> list[datetime]:
@@ -246,34 +266,14 @@ def create_record(
     model_manifest: dict[str, Any],
     selector_manifest: dict[str, Any],
 ) -> dict[str, Any]:
-    from safe_selector import select_forecast
-
     nodes, features, provenance = build_inputs(origin, grid, aq_rows, weather_rows)
     persistence = [float(row[0]) for row in features[-1]]
     predictions: list[dict[str, Any]] = []
     for horizon in (1, 2, 3):
         item = model_manifest["models"][str(horizon)]
         dynamic = infer_dynamic(model_root / item["experiment_id"], nodes, grid, features)
-        threshold = selector_manifest["thresholds"].get(str(horizon), {}).get("correction_q95")
         for index, node in enumerate(nodes):
-            decision = select_forecast(
-                horizon_hours=horizon,
-                origin_pm25=persistence[index],
-                origin_timestamp=origin,
-                origin_observed_at=origin,
-                persistence_prediction=persistence[index],
-                dynamic_prediction=dynamic[index],
-                dynamic_available=True,
-                selector_manifest_valid=True,
-                correction_q95=threshold,
-                provenance={
-                    "grid_point_code": node,
-                    "dynamic_model": item["experiment_id"],
-                    "persistence_model": "identity-v1",
-                    "dataset_revision": "prospective-live-v1",
-                    "selector_manifest_sha256": model_manifest["selector_manifest_sha256"],
-                },
-            )
+            value, model, reason = select_v2(horizon, persistence[index], dynamic[index])
             predictions.append(
                 {
                     "grid_point_code": node,
@@ -282,15 +282,16 @@ def create_record(
                     "target_timestamp": (origin + timedelta(hours=horizon)).isoformat(),
                     "persistence_prediction": persistence[index],
                     "dynamic_prediction": dynamic[index],
-                    "hybrid_prediction": decision["prediction"],
-                    "selected_model": decision["selected_model"],
-                    "primary_reason": decision["primary_reason"],
-                    "secondary_flags": decision["secondary_flags"],
-                    "explanation_vi": decision["explanation_vi"],
+                    "hybrid_prediction": value,
+                    "selected_model": model,
+                    "primary_reason": reason,
+                    "secondary_flags": [],
+                    "explanation_vi": EXPLANATIONS_V2_VI[reason],
                 }
             )
     return {
         "schema_version": "safe-selector-prospective-forecast-v1",
+        "selector_id": SELECTOR_ID,
         "forecast_origin": origin.isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "blinded": True,
@@ -357,6 +358,7 @@ def create_degraded_record(
         "forecast_origin": origin.isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "blinded": True,
+        "selector_id": SELECTOR_ID,
         "run_status": "degraded",
         "degraded_reason": reason,
         "input_provenance": provenance,
@@ -435,7 +437,7 @@ def run_origin(
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=Path("/forecasts/origins"))
+    parser.add_argument("--output-dir", type=Path, default=Path("/forecasts/origins-v2"))
     parser.add_argument("--grid-path", type=Path, default=Path("/app/config/research-grid.json"))
     parser.add_argument("--model-root", type=Path, default=Path("/experiments"))
     parser.add_argument(
