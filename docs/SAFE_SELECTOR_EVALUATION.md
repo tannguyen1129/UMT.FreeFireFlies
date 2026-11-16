@@ -166,3 +166,20 @@ on the v1 window does not replicate; it is consistent with the live-vs-history
 input offset hurting dynamic in live operation rather than with dynamic being
 worse at low PM2.5. v2 is supported as a safe deployment rule (never worse than
 persistence, keeps >99% of the dynamic gain); it is not shown to beat raw dynamic.
+
+## safe-selector v2 prospective confirmation (registered 2026-11-16)
+
+Protocol `research/ml/protocols/safe-selector-v2-prospective.json`
+(SHA256 `d3294eaa124cb90702bd92cf1792aea826d43468c70a322efac0d21ce084cb9b`),
+committed before the window opens. Live runner switched to v2 in 5e1ec33;
+origins 2026-11-17T00:00Z to 2026-12-01T00:00Z, artifacts in `origins-v2/`,
+evaluation opens 2026-12-01T03:00Z.
+
+Source diagnosis (measured before registration): the OWM *current* value read
+at T is the *history* value of the nearest whole hour as first published (it
+switches about 30 min before the hour). History values are then revised
+(re-fetched hours to days later, MAE 1-5 µg/m³, often <50% unchanged). The v1
+offset is this revision and cannot be removed on the input side in real time.
+The primary outcome is therefore the first-release value (same series and same
+45-minute rule as the inputs); revised history is reported as a secondary,
+non-gating outcome. The evaluator is written and committed before evaluation opens.
