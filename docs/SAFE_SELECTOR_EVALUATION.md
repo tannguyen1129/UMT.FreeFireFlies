@@ -139,3 +139,30 @@ Procedure: backfill AQ and Open-Meteo weather for each period with a 1-day
 lead-in, build `green-aqi-v5-holdout-{2023,2024,2025}` with
 `dataset-builder` over `[start - 24h, end + 3h)`, then run
 `evaluate_selector_v2_holdout.py --output-dir /experiments/safe-selector-v2-holdout-evaluation` once.
+
+### Result (evaluated 2026-11-16, one run)
+
+`experiments/safe-selector-v2-holdout-evaluation/evaluation.json`, SHA256
+`82f49795a1fdc4a94a8a9cb96b222774351291da4e2d276d7c82d87698248c26`.
+**All seven gates pass; `supported = true`** (retrospective temporal hold-out,
+not prospective).
+
+Coverage: 6,624 origins expected, 48 skipped for missing input (all in 2023);
+AQ missing rate 2.1% / 0% / 0.09% (2023/2024/2025), weather 0%.
+493,125 scored rows.
+
+| h | persistence MAE | dynamic MAE | v2 MAE | v1 replay MAE | v2-pers 95% CI | months | grids |
+|---|---|---|---|---|---|---|---|
+| 2 | 17.07 | 16.46 | 16.54 | 17.00 | [-0.577, -0.494] | 9/9 | 25/25 |
+| 3 | 24.02 | 22.94 | 23.09 | 23.87 | [-0.992, -0.861] | 9/9 | 25/25 |
+
+High-PM slice (origin >= 35, n = 75,991): v2 = dynamic, MAE 29.55 vs
+persistence 30.70 (h2) and 40.21 vs 42.21 (h3). Retention vs raw dynamic:
++0.49% (h2), +0.64% (h3).
+
+Honest reading: on history inputs raw dynamic also beats persistence below
+35 µg/m³ (h2 5.20 vs 5.35, h3 8.09 vs 8.37), so the "inverted" pattern seen
+on the v1 window does not replicate; it is consistent with the live-vs-history
+input offset hurting dynamic in live operation rather than with dynamic being
+worse at low PM2.5. v2 is supported as a safe deployment rule (never worse than
+persistence, keeps >99% of the dynamic gain); it is not shown to beat raw dynamic.
