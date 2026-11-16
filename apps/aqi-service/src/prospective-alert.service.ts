@@ -10,6 +10,7 @@ import nodemailer, { Transporter } from "nodemailer";
 import { dirname } from "path";
 
 const FUTURE_START_MS = Date.parse("2026-10-17T00:00:00Z");
+const FUTURE_END_MS = Date.parse("2026-11-16T00:00:00Z");
 const STARTUP_GRACE_MS = 10 * 60_000;
 const STALE_AFTER_MS = 3 * 60_000;
 
@@ -75,7 +76,12 @@ export function classifyProspectiveHealth(
     return Number(health.attempts || 0) >= 5 ? "retrying" : null;
   if (health.status === "degraded") return "degraded";
   if (health.status === "error") return "error";
-  if (health.status === "waiting" && now >= FUTURE_START_MS + STARTUP_GRACE_MS)
+  // After the last origin the runner idles in "waiting" by design.
+  if (
+    health.status === "waiting" &&
+    now >= FUTURE_START_MS + STARTUP_GRACE_MS &&
+    now < FUTURE_END_MS
+  )
     return "waiting_after_start";
   return null;
 }
