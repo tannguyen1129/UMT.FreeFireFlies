@@ -1,0 +1,55 @@
+{
+  "protocol_id": "safe-selector-v2-temporal-holdout",
+  "status": "frozen",
+  "motivation": {
+    "v1_result": "safe-selector-v1 prospective evaluation 2026-11-16: null (5/7 gates failed), evaluation.json SHA256 f199e5467d10eb51ddde71efb0f32a63fa3911716fdf2e3421223bdc7794a0b8",
+    "exploratory_source": "research/ml/explore_selector_v2.py on the already-scored v1 window; post-hoc, used only to choose this candidate",
+    "exploratory_findings": [
+      "raw dynamic beats persistence when origin PM2.5 >= 35 but loses below it, the opposite of v1's guardrail",
+      "live origin input differs from the history whole-hour value by MAE 3.46 ug/m3; this hold-out uses history data for inputs and outcomes"
+    ],
+    "threshold_choice": "35 ug/m3 is kept from v1, not tuned on the v1 window (25 looked marginally better and was deliberately not chosen)"
+  },
+  "selector": {
+    "id": "safe-selector-v2-inverted",
+    "rules": [
+      {"horizons": [1], "output": "persistence"},
+      {"horizons": [2, 3], "when": "origin PM2.5 >= 35", "output": "residual-dynamic-stgnn"},
+      {"horizons": [2, 3], "when": "origin PM2.5 < 35", "output": "persistence"}
+    ],
+    "no_other_guardrails": true
+  },
+  "models": {
+    "model_manifest": "experiments/safe-selector-v1/model-manifest.json",
+    "model_manifest_sha256": "a4720114e57f4310e59f35d99239effa51a4f1d248ea3c0a7d834cceaaa431d9",
+    "retraining": false,
+    "inference_code": "prospective_forecast.build_inputs + prospective_forecast.infer_dynamic (identical to the live runner)"
+  },
+  "holdout": {
+    "kind": "temporal external hold-out (retrospective), not prospective",
+    "untouched_at_registration": "no observation inside any hold-out period or its 24h input lead-in existed in the database at registration time; the only pre-2026-07-18 rows are an access probe for 2023-06-01 (outside all periods)",
+    "periods": [
+      {"dataset_id": "green-aqi-v5-holdout-2023", "origin_start_inclusive": "2023-10-01T00:00:00Z", "origin_end_exclusive": "2024-01-01T00:00:00Z"},
+      {"dataset_id": "green-aqi-v5-holdout-2024", "origin_start_inclusive": "2024-10-01T00:00:00Z", "origin_end_exclusive": "2025-01-01T00:00:00Z"},
+      {"dataset_id": "green-aqi-v5-holdout-2025", "origin_start_inclusive": "2025-10-01T00:00:00Z", "origin_end_exclusive": "2026-01-01T00:00:00Z"}
+    ],
+    "dataset_bounds": "each snapshot covers [origin_start - 24h, origin_end + 3h) at whole hours",
+    "sources": {"air_quality": "openweathermap air_pollution/history (whole hours)", "weather": "open-meteo archive"},
+    "input_policy": "24 hourly slots ending at the origin; an origin is skipped for all comparators if any slot of any grid lacks AQ or weather",
+    "outcome_policy": "whole-hour PM2.5 at target; missing outcome removes that key for all comparators"
+  },
+  "comparators": ["persistence", "residual-dynamic-stgnn", "safe-selector-v2"],
+  "secondary_non_gating": ["safe-selector-v1 replayed with its frozen Q95 thresholds"],
+  "metrics": {"primary": "MAE", "secondary": ["RMSE", "R2"], "bootstrap": "95% percentile CI of mean per-target-timestamp MAE delta (v2 - persistence), 10000 draws, seed 42+horizon"},
+  "blocks": "nine calendar months (Oct, Nov, Dec of each period), by forecast origin",
+  "success_gates": [
+    {"id": "h2_h3_pooled_better_than_persistence", "requirement": "At h2 and h3: v2 MAE and RMSE lower, R2 higher than persistence."},
+    {"id": "h2_h3_mae_bootstrap_ci_below_zero", "requirement": "At h2 and h3: 95% CI of v2 minus persistence MAE entirely below zero."},
+    {"id": "h2_h3_block_and_grid_majority", "requirement": "At h2 and h3: v2 MAE beats persistence in at least 7 of 9 months and 13 of 25 grids."},
+    {"id": "high_origin_pm25_safety", "requirement": "At h2 and h3, origin PM2.5 >= 35 slice non-empty and v2 MAE not above persistence MAE (v2 uses dynamic there, so v1's 'lower than raw dynamic' clause is structurally void and is replaced by this)."},
+    {"id": "raw_dynamic_benefit_retention", "requirement": "At h2 and h3: v2 pooled MAE no more than 1% above raw dynamic."},
+    {"id": "h1_byte_equal_persistence", "requirement": "All h1 v2 predictions equal persistence."},
+    {"id": "artifact_integrity_and_no_leakage", "requirement": "Protocol, model and dataset checksums pass and every input slot is at or before its origin."}
+  ],
+  "failure_policy": "Any failed gate is a null result for v2 and is reported; no retuning on these periods."
+}

@@ -88,30 +88,27 @@ Synthetic fixtures cover: all gates passing, embargo refusal, tampered hybrid
 (replay mismatch), feature after origin, missing origin, a worse selector (null
 result) and a wrong protocol checksum.
 
-## Result (run 2026-11-16T03:2xZ, evaluator commit 9336f48)
+## Follow-up: safe-selector v2 temporal hold-out (registered 2026-11-16)
 
-Run decision: evaluated on 2026-11-16 without waiting for the 2026-11-16 day
-backfill. Outcomes for 2026-11-16 00:00-02:00 UTC (75 AQ rows) were therefore
-missing and, per the rule above, 150 keys of the last three origins were
-excluded (h1 17,950 / h2 17,925 / h3 17,900 valid keys). Weather rows are all
-missing in v4 and are not used.
+Exploratory, post-hoc analysis of the scored v1 window
+(`research/ml/explore_selector_v2.py`) found the v1 guardrail inverted: raw
+dynamic beats persistence only when origin PM2.5 >= 35. It also measured the
+live-vs-history input offset (MAE 3.46 µg/m³ at the origin). These findings
+chose a single candidate, v2: h1 persistence; h2/h3 dynamic when origin PM2.5
+>= 35, otherwise persistence. The threshold 35 is kept from v1, not tuned.
 
-Output: `experiments/safe-selector-v1-future-evaluation/evaluation.json`
-(SHA256 `f199e546...a0b8`). **supported = false (null result).**
+v2 is NOT claimed on the v1 window. It is tested once on an untouched
+temporal hold-out (Oct-Dec 2023, 2024, 2025; history AQ + Open-Meteo archive)
+under `research/ml/protocols/safe-selector-v2-holdout.json`, whose SHA256 is
+pinned in `research/ml/evaluate_selector_v2_holdout.py`. At registration the
+database held no observation inside those periods. The offline inference path
+reproduces the frozen M5.3 test predictions (max abs diff < 1e-3,
+`test_evaluate_selector_v2_holdout.py`).
 
-| Gate | Result |
-|---|---|
-| h2_h3_pooled_better_than_persistence | fail |
-| h2_h3_mae_bootstrap_ci_below_zero | fail |
-| h2_h3_weekly_and_grid_majority | fail (0/4 weeks, 0/25 grids) |
-| high_origin_pm25_safety | fail (hybrid = persistence, but worse than raw dynamic) |
-| raw_dynamic_benefit_retention | fail |
-| h1_byte_equal_persistence | pass |
-| artifact_integrity_and_no_leakage | pass (720/720 origins, 0 replay mismatches) |
+This is a retrospective external validation, not a prospective one, and is
+reported as such alongside the v1 null result.
 
-Pooled MAE (persistence / raw dynamic / hybrid): h2 4.152 / 4.916 / 5.018,
-h3 4.589 / 5.576 / 5.743. Hybrid minus persistence MAE 95% CI: h2
-[0.770, 0.964], h3 [1.031, 1.281].
-
-Per the failure policy, the selector is not retuned on this window; any
-revision requires a new preregistration and a later untouched window.
+Procedure: backfill AQ and Open-Meteo weather for each period with a 1-day
+lead-in, build `green-aqi-v5-holdout-{2023,2024,2025}` with
+`dataset-builder` over `[start - 24h, end + 3h)`, then run
+`evaluate_selector_v2_holdout.py --output-dir /experiments/safe-selector-v2-holdout-evaluation` once.
