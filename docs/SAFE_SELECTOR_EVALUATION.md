@@ -269,3 +269,15 @@ docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -w /repo/r
   test_protocol_lock test_evaluate_selector_v2_prospective
 ```
 
+
+Public timestamp (OpenTimestamps, 2026-11-17T06:38Z, four public calendars):
+`research/ml/protocols/safe-selector-v2-prospective-lock-2026-11-17.txt` lists the
+lock commit (`0f8c148`), the lock SHA256 and every pinned file hash; it and the
+lock file itself are stamped (`*.ots` next to them). Only SHA256 digests were sent.
+After the Bitcoin confirmation (a few hours), embed it and commit the upgraded proofs:
+
+```bash
+cd research/ml/protocols
+ots upgrade safe-selector-v2-prospective-lock-2026-11-17.txt.ots safe-selector-v2-prospective-lock.json.ots
+ots verify safe-selector-v2-prospective-lock.json.ots   # or https://opentimestamps.org
+```
