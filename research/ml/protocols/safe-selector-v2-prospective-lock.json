@@ -1,0 +1,26 @@
+{
+  "lock_id": "safe-selector-v2-prospective-lock",
+  "addendum_to": "research/ml/protocols/safe-selector-v2-prospective.json",
+  "protocol_sha256": "43181a51219c8d3cd3f7f82dc0b055aefcd988434c2169224d9aa74852878535",
+  "created_at": "2026-11-17",
+  "created_before": "2026-12-15T03:00:00Z (evaluation_opens); no v2-window outcome had been read",
+  "purpose": "Pin every file that determines the v2 prospective result. evaluate_selector_v2_prospective.py and freeze_first_release.py refuse to run unless all files match, and the outcome snapshot is computed from the pinned SQL rather than the live database view. The SHA256 of this file is written into every evaluation and snapshot and is published with the commit that adds it.",
+  "does_not_change": "No gate, threshold, window, block, metric, outcome definition, selector rule, model or failure policy of the registered protocol is changed.",
+  "non_gating_additions": [
+    "secondary_block_bootstrap_non_gating: circular moving block bootstrap 95% CI of the same per-target-timestamp MAE delta used by the CI gate, block lengths 24 h (primary sensitivity), 12 h and 48 h, 10000 draws, seed 1042+horizon; reported next to the gated iid CI regardless of outcome (research/ml/block_bootstrap.py).",
+    "input_series_audit_non_gating: count of live PM2.5 inputs whose source_observed_at lies exactly on a whole hour (rows written only by the history backfill, i.e. revised values), from the input_provenance of every artifact in the window; expected 0."
+  ],
+  "operational_freeze": "No OpenWeather air-quality history backfill may write rows inside [2026-11-16T00:00Z, 2026-12-15T00:00Z) before 2026-12-15T00:00Z (enforced in apps/aqi-service/src/backfill/backfill-air-quality.ts from the next collector build). The secondary revised-history outcome is backfilled only after the first-release snapshot is frozen, as registered.",
+  "files_sha256": {
+    "research/ml/protocols/safe-selector-v2-prospective.json": "43181a51219c8d3cd3f7f82dc0b055aefcd988434c2169224d9aa74852878535",
+    "research/ml/evaluate_selector_v2_prospective.py": "258b39236e45394bcfa5b19b88fc6eb17a57581e35cf862851a4bf6448445123",
+    "research/ml/evaluate_safe_selector.py": "15820c96b6c6fb0fb4e8e9be6ec3dfb9491854f7b739fd31869c50f9d4e2f352",
+    "research/ml/summarize_traffic_ablation.py": "208e0acc7384e23c7406defc726eb8cf65d946a43223523a054b350772dee281",
+    "research/ml/block_bootstrap.py": "d15495b81f469a3634e720894a4c5f5b98095f08a8a4ec5289bf2aec5d89fda8",
+    "research/ml/protocol_lock.py": "38929a348202d0985f6d1b0b78082b1331af55aff9c393683219b811db3c94b7",
+    "research/ml/prospective_forecast.py": "171b5900410626f3ed1dca59ba39357df59ec04331d2a4a3234b7edac5a19c6a",
+    "research/ml/safe_selector.py": "a26e112f90735951df95aff8f95494ed278af5875d192d34c68eed5abdca8550",
+    "research/ml/freeze_first_release.py": "d4c5d08c41720247252434cba31e2716589156cee061ad7f11e4e0289f73e342",
+    "research/sql/aq_first_release_hourly.sql": "9a8ce7223ef3def37e14de3318a4b7561dc270399a2bfbf305790cbdf96dfd9c"
+  }
+}

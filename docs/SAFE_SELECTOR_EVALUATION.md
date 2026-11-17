@@ -167,6 +167,19 @@ input offset hurting dynamic in live operation rather than with dynamic being
 worse at low PM2.5. v2 is supported as a safe deployment rule (never worse than
 persistence, keeps >99% of the dynamic gain); it is not shown to beat raw dynamic.
 
+> **Correction (2026-11-17).** The parenthesis above overstates the result.
+> "Never worse than persistence" should read: not worse than persistence pooled,
+> in any of the 9 months, in any of the 25 grids, or on the high-PM slice (the
+> aggregates that were tested; single forecasts can be worse). ">99% of the
+> dynamic gain" confuses the retention gate with the share of the gain: the gate
+> bounds v2's MAE within 1% of raw dynamic's MAE (+0.49% h2, +0.64% h3), which
+> retains about 87% (h2: 0.53 of 0.61) and 86% (h3: 0.93 of 1.08) of dynamic's
+> MAE improvement over persistence. "7/7 gates" should read "all six applicable
+> gates": on retrospective data the selector-replay count is fixed at 0 and the
+> input-after-origin check cannot fail (inputs are built only from slots at or
+> before the origin), so only the checksum part of the integrity gate is a test.
+> The numbers in the table are unchanged.
+
 ## safe-selector v2 prospective confirmation (registered 2026-11-16)
 
 Protocol `research/ml/protocols/safe-selector-v2-prospective.json`
@@ -183,3 +196,76 @@ offset is this revision and cannot be removed on the input side in real time.
 The primary outcome is therefore the first-release value (same series and same
 45-minute rule as the inputs); revised history is reported as a secondary,
 non-gating outcome. The evaluator is written and committed before evaluation opens.
+
+### Lock addendum (2026-11-17, before the evaluation opens)
+
+The protocol fixes gates, window and outcome definition, but not the code that
+computes them. `research/ml/protocols/safe-selector-v2-prospective-lock.json`
+(SHA256 `66e32e0e577defc09d82810d0c710b0df874192cab46916444c196f3298fa25b`)
+pins the SHA256 of the protocol (`43181a51…`, the 28-day amendment; the
+`d3294eaa…` above is the superseded 14-day version), the evaluator, the shared
+gate/metric/bootstrap helpers, the selector, `freeze_first_release.py` and
+`research/sql/aq_first_release_hourly.sql`. It changes no gate, threshold,
+window, block, metric, outcome definition, selector rule or model.
+
+- `freeze_first_release.py` and `evaluate_selector_v2_prospective.py` refuse to
+  run unless the protocol and every locked file match (`protocol_lock.py`).
+- The outcome snapshot is computed by running the SELECT of the pinned SQL file
+  directly, not whatever the database view contains; the SQL and lock checksums
+  are written into the snapshot metadata and the evaluator requires them.
+  Checked on 2026-11-17 on pre-window targets (2026-11-10 to 2026-11-16): the
+  pinned SELECT and the live view return identical rows (3,600, same md5).
+- Two **non-gating** reports are added to `evaluation.json` and are published
+  whatever they show:
+  - `secondary_block_bootstrap_non_gating`: circular moving block bootstrap CI of
+    the same per-target-timestamp MAE delta as the CI gate, blocks of 24 h
+    (primary sensitivity), 12 h and 48 h, 10,000 draws, seed 1042+h. The iid CI
+    gate assumes independent hours; consecutive hours are autocorrelated.
+  - `input_series_audit_non_gating`: number of live PM2.5 inputs taken from
+    whole-hour rows (written only by the history backfill, i.e. revised values).
+    Expected 0. On 2026-11-17 the newest whole-hour AQ row in the database was
+    on 2026-11-15, before the first input slot (2026-11-16T01:00Z).
+- Operational freeze: no OpenWeather air-quality backfill may write inside
+  `[2026-11-16T00:00Z, 2026-12-15T00:00Z)` before 2026-12-15T00:00Z
+  (`assertOutsideAqBackfillFreeze` in `backfill-air-quality.ts`, effective from
+  the next collector image build; until then, by procedure). The secondary
+  revised-history outcome is backfilled only after step 1 below.
+
+Procedure (once, after `2026-12-15T03:00:00Z`; mount the whole checkout read-only
+so the lock can be verified):
+
+```bash
+cd /opt/green-aqi/src/UMT.FreeFireFlies
+R=$PWD; COMMIT="$(git rev-parse HEAD)"
+C="docker compose --env-file deploy/.env -f deploy/compose.research.yml"
+
+# 1. Freeze the primary first-release outcome (needs the database, writes datasets/).
+$C run --rm --no-deps --entrypoint python -v "$R:/repo:ro" -v "$R/datasets:/datasets" \
+  -w /repo/research/ml prospective-forecast freeze_first_release.py \
+  --protocol /repo/research/ml/protocols/safe-selector-v2-prospective.json \
+  --grid-path /repo/config/research-grid.json --repo-root /repo \
+  --output-dir /datasets/green-aqi-v6-first-release --git-commit "$COMMIT"
+
+# 2. (secondary, non-gating) backfill revised history for 2026-11-17..2026-12-16 and
+#    build green-aqi-v6-future with dataset-builder, as for v1.
+
+# 3. Evaluate once (no network).
+docker run --rm --network none --entrypoint python -v "$R:/repo:ro" \
+  -v "$R/experiments:/experiments" -v "$R/datasets:/datasets:ro" \
+  -v green-aqi-research_prospective_forecasts:/forecasts:ro \
+  -w /repo/research/ml green-aqi-research-prospective-forecast:latest \
+  evaluate_selector_v2_prospective.py --repo-root /repo \
+  --protocol /repo/research/ml/protocols/safe-selector-v2-prospective.json \
+  --primary-dataset-dir /datasets/green-aqi-v6-first-release \
+  --secondary-dataset-dir /datasets/green-aqi-v6-future \
+  --output-dir /experiments/safe-selector-v2-prospective-evaluation --git-commit "$COMMIT"
+```
+
+Tests (`test_protocol_lock` also fails if any locked file is edited):
+
+```bash
+docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" -w /repo/research/ml \
+  green-aqi-research-prospective-forecast:latest -m unittest \
+  test_protocol_lock test_evaluate_selector_v2_prospective
+```
+

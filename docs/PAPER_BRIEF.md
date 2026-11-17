@@ -15,7 +15,8 @@ then ran it live for 30 days and evaluated once. It failed (null result). Post-h
 (a) the selector's guardrail was inverted and (b) most of the measured error came from the data
 provider revising its historical values after first publication, so live inputs and later
 "ground truth" were different series. A corrected selector (v2) was pre-registered and passed all
-seven gates on an untouched retrospective temporal hold-out (Oct-Dec 2023, 2024, 2025). A second
+six gates applicable to retrospective data (the selector-replay check has no live artifacts to
+replay and is not applicable) on an untouched temporal hold-out (Oct-Dec 2023, 2024, 2025). A second
 pre-registered prospective run (28 days, 17 Nov - 15 Dec 2026) scored against the first-release
 series is in progress; its result section is a placeholder.
 
@@ -26,13 +27,24 @@ series is in progress; its result section is a placeholder.
 2. Evidence that OpenWeather air_pollution "history" values are revised after first publication,
    and that evaluating live forecasts against revised history inflates error: on the v1 window the
    live persistence input differed from the later history value at the same hour by MAE 3.46 ug/m3.
-3. A simple selector (v2) that is never worse than persistence and keeps >99% of the GNN's gain,
-   validated on a retrospective hold-out of three autumn/winter seasons (493,125 scored forecasts).
+3. A simple selector (v2) that, on a retrospective hold-out of three autumn/winter seasons
+   (493,125 scored forecasts), was not worse than persistence pooled, in any of 9 months, in any of
+   25 grid cells, or on the high-PM slice, while staying within 1% of the raw GNN's MAE
+   (+0.49% h2, +0.64% h3), i.e. retaining about 87% (h2) and 86% (h3) of the GNN's MAE
+   improvement over persistence.
 4. A recommended practice: score live forecasts against the first-release series that was actually
    available at forecast time, and report revised-history scores as secondary.
 
 ## Do NOT claim
 - That v2 beats the raw dynamic GNN (it does not: v2 is within 1% of it, slightly worse).
+- That v2 keeps ">99%" of the GNN's gain. The 1% gate bounds v2's MAE relative to the GNN's MAE,
+  not the share of the improvement: v2 retains ~87% (h2: 0.53 of 0.61) and ~86% (h3: 0.93 of 1.08)
+  of the GNN's MAE reduction versus persistence.
+- That v2 is "never" worse than persistence. Only the pre-registered aggregates were tested
+  (pooled, month blocks, grid cells, high-PM slice); individual forecasts can be worse.
+- "7/7 gates" for the hold-out. Say "all six applicable gates"; the selector-replay part of the
+  integrity gate is not applicable to retrospective data and its leakage check cannot fail by
+  construction there (inputs are built only from slots at or before the origin).
 - That v2 is prospectively validated (the 28-day run is not finished).
 - That the "inverted guardrail" pattern generalises: on the hold-out, raw dynamic also beat
   persistence below 35 ug/m3 (h2 5.20 vs 5.35; h3 8.09 vs 8.37), so the v1-window pattern did not
@@ -86,7 +98,9 @@ Note: even live, dynamic beat persistence on the high-PM slice, but v1 forced pe
 - h1: persistence. h2/h3: dynamic if origin PM2.5 >= 35, else persistence. No other guardrail.
 - Same frozen models, no retraining; offline inference reproduces the frozen test predictions (max abs diff < 1e-3).
 
-## v2 temporal hold-out (retrospective, NOT prospective): supported, 7/7 gates
+## v2 temporal hold-out (retrospective, NOT prospective): supported, all 6 applicable gates passed
+(The evaluator reports 7/7, but its selector-replay count is fixed at 0 and its leakage check cannot
+fire on retrospective inputs; only the checksum part of the integrity gate is a real test here.)
 Periods: Oct-Dec of 2023, 2024, 2025 (history AQ + Open-Meteo archive). 6,624 origins, 48 skipped for
 missing input (all 2023); 493,125 scored rows. Blocks: 9 calendar months.
 
@@ -97,6 +111,8 @@ missing input (all 2023); 493,125 scored rows. Blocks: 9 calendar months.
 
 High-PM slice (n = 75,991): h2 v2 29.55 vs persistence 30.70; h3 40.21 vs 42.21.
 Retention vs raw dynamic: +0.49% (h2), +0.64% (h3), within the 1% gate. h1 identical to persistence.
+Share of the GNN's MAE improvement over persistence kept by v2 (derived from the table above):
+h2 (17.07-16.54)/(17.07-16.46) = 0.53/0.61 ~ 87%; h3 (24.02-23.09)/(24.02-22.94) = 0.93/1.08 ~ 86%.
 (Absolute errors are higher than in the v1 window because Oct-Dec in these years had much higher PM2.5.)
 
 ## v2 prospective confirmation (in progress) — leave as placeholder
@@ -104,7 +120,8 @@ Retention vs raw dynamic: +0.49% (h2), +0.64% (h3), within the 1% gate. h1 ident
   and >= 13/25 grids), evaluation opens 2026-12-15 03:00 UTC, one shot.
 - Primary outcome: first-release value (same series and same 45-minute rule as the inputs).
   Secondary, non-gating: revised history (v1 definition).
-- [TO FILL after 2026-12-15: results table, gates, interpretation]
+- [TO FILL after 2026-12-15: results table, gates, interpretation; block-bootstrap CIs next to the
+  gated iid CI; whole-hour input audit count; lock SHA256 recorded in evaluation.json]
 
 ## Evaluation protocol details (methods section)
 - Seven gates (all must pass): pooled better than persistence (MAE, RMSE lower, R2 higher) at h2 and h3;
@@ -112,14 +129,29 @@ Retention vs raw dynamic: +0.49% (h2), +0.64% (h3), within the 1% gate. h1 ident
   block and grid majority; high-PM safety (slice non-empty, selector not worse than persistence);
   retention within 1% of raw dynamic; h1 byte-equal to persistence; integrity and no leakage
   (checksums, no outcome fields in artifacts, no input after origin, zero selector-replay mismatches).
+  On retrospective hold-out data the selector-replay and input-after-origin parts are not applicable
+  (no live artifacts exist; inputs are taken only from slots at or before the origin), so report the
+  hold-out as passing all six applicable gates.
 - Valid keys: exact intersection where all comparators are finite and the outcome exists.
 - Forecast artifacts are immutable, blinded (no outcome fields) and written hourly by the live runner.
 - Any failed gate = null result; no retuning on an evaluated window.
+- Lock addendum (2026-11-17, before evaluation opened, published with its commit): SHA256 of the
+  evaluator, gate/metric/bootstrap helpers, selector, outcome-freeze script and first-release SQL
+  are pinned; the evaluator and freeze refuse to run if any differ, and the outcome is computed from
+  the pinned SQL. No gate or definition changed. Adds two NON-GATING reports: a moving block
+  bootstrap CI (24 h blocks; 12 h and 48 h as sensitivity) for temporal autocorrelation, and a count
+  of live inputs taken from revised whole-hour rows (expected 0). Report both whatever they show.
 
 ## Limitations to state
 - Single provider (OWM) and single city; OWM values are model products, not station measurements.
 - Train/serve skew: models trained on revised history, run on first-release inputs.
-- Hold-out is retrospective; only the prospective run tests real deployment.
+- Weather train/serve skew: training and hold-out weather come from the Open-Meteo archive
+  (reanalysis, which assimilates observations around each hour), whereas the live runner uses the
+  Open-Meteo forecast API (past_days=2). The hold-out therefore gives the GNN better weather inputs
+  than deployment does, which may overstate its advantage over persistence (which uses no weather).
+- Hold-out is retrospective; only the prospective run tests real deployment. It also uses revised
+  history for both inputs and outcome, so it validates v2 on the revised series, not on the
+  first-release series that the prospective run and recommendation 4 are about.
 - Short prospective windows; few high-PM hours in Nov-Dec could make the safety gate fail by design.
 - Revision magnitude was measured over a limited period; an hourly revision study is ongoing.
 

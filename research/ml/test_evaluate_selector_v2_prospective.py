@@ -139,6 +139,54 @@ class EvaluateV2ProspectiveTest(unittest.TestCase):
         self.assertFalse(result["gates"]["high_origin_pm25_safety"]["passed"])
         self.assertFalse(result["supported"])
 
+    def test_non_gating_reports_do_not_change_the_verdict(self):
+        result = self.fixture().run()
+        self.assertTrue(result["supported"])
+        boot = result["secondary_block_bootstrap_non_gating"]
+        self.assertFalse(boot["gating"])
+        self.assertEqual(set(boot["horizons"]), {"1", "2", "3"})
+        self.assertEqual(set(boot["horizons"]["2"]["ci95_by_block_length_hours"]), {"24", "12", "48"})
+        self.assertEqual(boot["horizons"]["2"]["gated_iid_ci95"],
+                         result["horizons"]["2"]["hybrid_minus_persistence_mae_timestamp_bootstrap_95_ci"])
+        registered = {g["id"] for g in json.loads((HERE / "protocols/safe-selector-v2-prospective.json").read_text(encoding="utf-8"))["success_gates"]}
+        self.assertEqual(set(result["gates"]), registered)
+        self.assertIsNone(result["lock"])
+
+    def test_input_audit_counts_whole_hour_inputs(self):
+        fixture = self.fixture()
+        clean = fixture.run()["input_series_audit_non_gating"]
+        self.assertEqual(clean["whole_hour_aq_inputs"], ORIGINS * len(GRIDS))  # fixture inputs sit on the hour
+        def off_hour(record):
+            for item in record["input_provenance"]:
+                item["aq_source_observed_at"] = (START - timedelta(minutes=20)).isoformat()
+        for i in range(ORIGINS):
+            fixture.write_artifact(START + i * HOUR, off_hour)
+        def one_whole_hour(record):
+            off_hour(record)
+            record["input_provenance"][0]["aq_source_observed_at"] = START.isoformat()
+        fixture.write_artifact(START + HOUR, one_whole_hour)
+        audit = fixture.run()["input_series_audit_non_gating"]
+        self.assertFalse(audit["gating"])
+        self.assertEqual(audit["aq_inputs"], ORIGINS * len(GRIDS))
+        self.assertEqual(audit["whole_hour_aq_inputs"], 1)
+        self.assertEqual(audit["origins_with_whole_hour_aq_inputs"], [(START + HOUR).isoformat()])
+
+    def test_lock_requires_snapshot_frozen_from_locked_sql(self):
+        fixture = self.fixture()
+        lock = {"lock_sha256": "l" * 64, "files_sha256": {"research/sql/aq_first_release_hourly.sql": "q" * 64}}
+        with self.assertRaisesRegex(RuntimeError, "locked first-release SQL"):
+            evaluate(protocol_path=fixture.protocol, model_manifest_path=fixture.manifest, model_root=fixture.root / "experiments",
+                     forecasts_dir=fixture.forecasts, primary_dir=fixture.primary, secondary_dir=None,
+                     now=START + timedelta(days=1), protocol_sha256=sha(fixture.protocol), lock=lock)
+        metadata_path = fixture.primary / "metadata.json"
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata["definition_sql_sha256"] = "q" * 64
+        write_json(metadata_path, metadata)
+        result = evaluate(protocol_path=fixture.protocol, model_manifest_path=fixture.manifest, model_root=fixture.root / "experiments",
+                          forecasts_dir=fixture.forecasts, primary_dir=fixture.primary, secondary_dir=None,
+                          now=START + timedelta(days=1), protocol_sha256=sha(fixture.protocol), lock=lock)
+        self.assertEqual(result["lock"], lock)
+
     def test_wrong_protocol_checksum_is_rejected(self):
         fixture = self.fixture()
         with self.assertRaisesRegex(RuntimeError, "protocol checksum"):

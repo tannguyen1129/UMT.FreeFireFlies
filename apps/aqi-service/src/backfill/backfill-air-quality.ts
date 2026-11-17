@@ -49,6 +49,37 @@ const DEFAULT_WEATHER_URL =
   "https://history.openweathermap.org/data/2.5/history/city";
 const DEFAULT_OPEN_METEO_URL = "https://archive-api.open-meteo.com/v1/archive";
 
+/**
+ * safe-selector v2 prospective confirmation (research/ml/protocols/
+ * safe-selector-v2-prospective-lock.json): the live runner accepts a whole-hour
+ * row as its PM2.5 input, and only this history backfill writes whole-hour rows
+ * (revised values). Until the window has ended, no OpenWeather air-quality
+ * backfill may write inside it (24 h input lead-in included), so live inputs
+ * stay first-release.
+ */
+export const AQ_BACKFILL_FREEZE = {
+  start: new Date("2026-11-16T00:00:00Z"),
+  end: new Date("2026-12-15T00:00:00Z"),
+} as const;
+
+export function assertOutsideAqBackfillFreeze(
+  source: BackfillSource,
+  startDate: Date,
+  endDate: Date,
+  now: Date = new Date(),
+): void {
+  if (source !== "air-quality" && source !== "all") return;
+  if (now >= AQ_BACKFILL_FREEZE.end) return;
+  if (startDate < AQ_BACKFILL_FREEZE.end && endDate > AQ_BACKFILL_FREEZE.start) {
+    throw new Error(
+      `Air-quality backfill is frozen for ${AQ_BACKFILL_FREEZE.start.toISOString()} to ` +
+        `${AQ_BACKFILL_FREEZE.end.toISOString()} until that window ends ` +
+        "(safe-selector v2 prospective confirmation). Choose an --end-date on or before " +
+        `${AQ_BACKFILL_FREEZE.start.toISOString()} or use --source open-meteo-weather.`,
+    );
+  }
+}
+
 export async function runBackfillCommand(argv: string[]): Promise<void> {
   const options = parseBackfillArgs(argv);
   const gridPath =
@@ -135,6 +166,8 @@ export function parseBackfillArgs(argv: string[]): BackfillOptions {
       "--source must be air-quality, weather, open-meteo-weather, or all",
     );
   }
+
+  assertOutsideAqBackfillFreeze(source, startDate, endDate);
 
   return {
     startDate,

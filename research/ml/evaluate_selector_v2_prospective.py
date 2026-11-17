@@ -5,6 +5,13 @@ Gates are scored on the primary first-release outcome snapshot (freeze_first_rel
 An optional revised-history snapshot (dataset-builder, v1 outcome definition) is scored
 as a secondary, non-gating result. Reuses the v1 evaluator's loaders, metrics and gates;
 only the selector replay and the high-PM2.5 gate differ (as in the v2 hold-out).
+
+Lock addendum (2026-11-17, before evaluation opens; protocols/safe-selector-v2-prospective-lock.json):
+the CLI refuses to run unless every file that determines the result matches its pinned SHA256,
+and requires the primary outcome snapshot to have been frozen from the pinned SQL. It also adds
+two NON-GATING reports: a moving block bootstrap CI (block_bootstrap.py) and an audit of
+whole-hour (backfilled, revised) PM2.5 rows used as live inputs. No gate, threshold, window,
+metric or outcome definition is changed.
 """
 
 from __future__ import annotations
@@ -22,7 +29,9 @@ from evaluate_safe_selector import (
     COMPARATORS, PREDICTION_FIELD, canonical_json, evaluate_horizon, finite, gates,
     load_forecasts, load_json, replay_selector, sha256, utc,
 )
+from block_bootstrap import block_bootstrap_report
 from prospective_forecast import SELECTOR_ID, select_v2, verify_model_artifacts
+from protocol_lock import DEFAULT_LOCK, FIRST_RELEASE_SQL, default_repo_root, verify_lock
 
 PROTOCOL_SHA256 = "43181a51219c8d3cd3f7f82dc0b055aefcd988434c2169224d9aa74852878535"
 HORIZONS = (1, 2, 3)
@@ -51,18 +60,62 @@ def replay_v2(row: dict[str, Any]) -> bool:
     return (value, model, reason) == (row["hybrid_prediction"], row["selected_model"], row["primary_reason"])
 
 
-def score(rows: list[dict[str, Any]], outcomes: dict, blocks: list, grids: list[str]) -> dict[int, dict[str, Any]]:
+def valid_scored_rows(rows: list[dict[str, Any]], outcomes: dict) -> list[dict[str, Any]]:
+    """Exact valid keys: every comparator finite and the outcome present."""
     scored_rows = []
     for row in rows:
         y = outcomes.get((row["grid_point_code"], utc(row["target_timestamp"])))
         if y is not None and all(finite(row[PREDICTION_FIELD[name]]) for name in COMPARATORS):
             scored_rows.append({**row, "y_true": y})
+    return scored_rows
+
+
+def score(rows: list[dict[str, Any]], outcomes: dict, blocks: list, grids: list[str]) -> dict[int, dict[str, Any]]:
+    scored_rows = valid_scored_rows(rows, outcomes)
     return {h: evaluate_horizon(h, [r for r in scored_rows if r["horizon_hours"] == h], {"weekly_blocks": blocks}, grids) for h in HORIZONS}
+
+
+def is_whole_hour(value: str) -> bool:
+    moment = utc(value)
+    return moment.minute == 0 and moment.second == 0 and moment.microsecond == 0
+
+
+def audit_input_series(forecasts_dir: Path, window: dict[str, Any]) -> dict[str, Any]:
+    """NON-GATING: count live PM2.5 inputs taken from whole-hour rows.
+
+    The live runner accepts the latest row in [slot - 45 min, slot] including a row
+    exactly on the hour, while the first-release outcome excludes whole-hour rows
+    (only the history backfill writes them, with revised values). Any non-zero count
+    means some inputs came from the revised series; expected 0 (AQ backfill is frozen
+    for the window).
+    """
+    start, end = utc(window["origin_start_inclusive"]), utc(window["origin_end_exclusive"])
+    total = whole_hour = 0
+    origins: list[str] = []
+    for path in sorted(forecasts_dir.glob("*.json")):
+        record = load_json(path)
+        origin = utc(record["forecast_origin"])
+        if not start <= origin < end:
+            continue
+        hits = 0
+        for item in record.get("input_provenance", []):
+            if "aq_source_observed_at" in item:
+                total += 1
+                hits += is_whole_hour(item["aq_source_observed_at"])
+        whole_hour += hits
+        if hits:
+            origins.append(origin.isoformat())
+    return {
+        "gating": False,
+        "aq_inputs": total,
+        "whole_hour_aq_inputs": whole_hour,
+        "origins_with_whole_hour_aq_inputs": origins,
+    }
 
 
 def evaluate(*, protocol_path: Path, model_manifest_path: Path, model_root: Path, forecasts_dir: Path,
              primary_dir: Path, secondary_dir: Path | None, now: datetime,
-             protocol_sha256: str = PROTOCOL_SHA256) -> dict[str, Any]:
+             protocol_sha256: str = PROTOCOL_SHA256, lock: dict[str, Any] | None = None) -> dict[str, Any]:
     if sha256(protocol_path) != protocol_sha256:
         raise RuntimeError("protocol checksum differs from the registered value")
     protocol = load_json(protocol_path)
@@ -87,8 +140,19 @@ def evaluate(*, protocol_path: Path, model_manifest_path: Path, model_root: Path
     first_target = utc(window["origin_start_inclusive"]) + timedelta(hours=1)
     last_target = utc(window["origin_end_exclusive"]) + timedelta(hours=2)
     primary, primary_meta = load_outcomes(primary_dir, protocol["outcomes"]["primary_dataset_id"], first_target, last_target)
+    if lock is not None and primary_meta.get("definition_sql_sha256") != lock["files_sha256"][FIRST_RELEASE_SQL]:
+        raise RuntimeError("primary outcome snapshot was not frozen from the locked first-release SQL")
     grids = sorted({row["grid_point_code"] for row in rows})
-    horizons = score(rows, primary, protocol["blocks"], grids)
+    primary_scored = valid_scored_rows(rows, primary)
+    horizons = {h: evaluate_horizon(h, [r for r in primary_scored if r["horizon_hours"] == h], {"weekly_blocks": protocol["blocks"]}, grids)
+                for h in HORIZONS}
+    block_bootstrap = {
+        "gating": False,
+        "note": "sensitivity analysis for temporal autocorrelation; the gate uses the registered iid CI",
+        "horizons": {str(h): {**block_bootstrap_report([r for r in primary_scored if r["horizon_hours"] == h], h, utc),
+                              "gated_iid_ci95": horizons[h]["hybrid_minus_persistence_mae_timestamp_bootstrap_95_ci"]}
+                     for h in HORIZONS},
+    }
 
     h1 = [row for row in rows if row["horizon_hours"] == 1]
     h1_equal = bool(h1) and all(json.dumps(r["hybrid_prediction"]) == json.dumps(r["persistence_prediction"]) for r in h1)
@@ -121,6 +185,9 @@ def evaluate(*, protocol_path: Path, model_manifest_path: Path, model_root: Path
         "gates": result_gates,
         "supported": all(g["passed"] for g in result_gates.values()),
         "secondary_revised_history_non_gating": secondary,
+        "secondary_block_bootstrap_non_gating": block_bootstrap,
+        "input_series_audit_non_gating": audit_input_series(forecasts_dir, window),
+        "lock": lock,
         "failure_policy": protocol["failure_policy"],
     }
 
@@ -135,12 +202,18 @@ def main() -> int:
     parser.add_argument("--secondary-dataset-dir", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--git-commit", required=True)
+    parser.add_argument("--repo-root", type=Path, default=default_repo_root(),
+                        help="repository checkout containing the locked files (mount it read-only)")
+    parser.add_argument("--lock", type=Path, help="lock addendum (default: <repo-root>/research/ml/protocols/...-lock.json)")
     args = parser.parse_args()
     if args.output_dir.exists():
         raise RuntimeError(f"result already exists and is one-shot: {args.output_dir}")
+    if sha256(args.protocol) != PROTOCOL_SHA256:
+        raise RuntimeError("protocol checksum differs from the registered value")
+    lock = verify_lock(args.lock or args.repo_root / DEFAULT_LOCK, args.repo_root, PROTOCOL_SHA256)
     result = evaluate(protocol_path=args.protocol, model_manifest_path=args.model_manifest, model_root=args.model_root,
                       forecasts_dir=args.forecasts_dir, primary_dir=args.primary_dataset_dir,
-                      secondary_dir=args.secondary_dataset_dir, now=datetime.now(timezone.utc))
+                      secondary_dir=args.secondary_dataset_dir, now=datetime.now(timezone.utc), lock=lock)
     result["git_commit"] = args.git_commit
     result["evaluator_sha256"] = sha256(Path(__file__))
     result["evaluated_at"] = datetime.now(timezone.utc).isoformat()
