@@ -34,8 +34,15 @@ async function bootstrap() {
   // Cấu hình CORS
   app.enableCors({ origin: '*' });
 
+  // Uploaded files are user content: never let a browser sniff them into HTML
+  // or run scripts from them, even if a non-image slipped through.
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads/',
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
   });
 
   const host = process.env.HOST || '0.0.0.0'; 

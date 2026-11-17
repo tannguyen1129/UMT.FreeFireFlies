@@ -27,11 +27,18 @@ async function bootstrap() {
   app.use(json({ limit: '50mb' })); // 👈 2. THÊM VÀO
   app.use(urlencoded({ limit: '50mb', extended: true })); // 👈 3. THÊM VÀO
 
+  // Clients authenticate with a Bearer header, so cross-site cookies are never needed.
+  // CORS_ORIGINS (comma separated) restricts browsers to known front-ends; when it is
+  // unset any origin may call the API but without credentials.
+  const allowedOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: true, 
+    origin: allowedOrigins.length ? allowedOrigins : true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
-  })
+    credentials: false,
+  });
 
   await app.listen(3000, '0.0.0.0');
 }

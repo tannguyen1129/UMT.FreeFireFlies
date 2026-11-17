@@ -45,6 +45,22 @@ import {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Fields of a new citizen incident. Only citizen-supplied fields are copied:
+ * spreading the request body let a client set incident_id (turning save() into
+ * an update of someone else's incident), assigned_to_user_id, created_at, etc.
+ */
+export function incidentFieldsFromDto(dto: CreateIncidentDto, userId: string) {
+  return {
+    incident_type_id: dto.incident_type_id,
+    location: { type: 'Point' as const, coordinates: [dto.location.coordinates[0], dto.location.coordinates[1]] },
+    description: dto.description,
+    image_url: dto.image_url,
+    reported_by_user_id: userId,
+    status: 'pending',
+  };
+}
+
 @Injectable()
 export class AqiServiceService implements OnModuleInit {
   private readonly logger = new Logger(AqiServiceService.name);
@@ -740,11 +756,7 @@ export class AqiServiceService implements OnModuleInit {
   async createIncident(dto: CreateIncidentDto, userId: string): Promise<Incident> {
     this.logger.log(`--- (Tầng 2) BƯỚC 1: Nhận được request tạo Incident từ user: ${userId}`);
     
-    const newIncidentEntity = this.incidentRepository.create({
-      ...dto,
-      reported_by_user_id: userId,
-      status: 'pending',
-    });
+    const newIncidentEntity = this.incidentRepository.create(incidentFieldsFromDto(dto, userId));
 
     try {
       this.logger.log('--- (Tầng 2) BƯỚC 2: Đang lưu vào PostgreSQL...');
@@ -962,11 +974,26 @@ export class AqiServiceService implements OnModuleInit {
     };
   }
 
-  async findAllPerceptions() {
-    return this.perceptionRepository.find({
+  /**
+   * Latest perception reports for the map. Never returns who reported them;
+   * callers without a staff role get coordinates rounded to 3 decimals (~100 m)
+   * so citizens cannot track other users' exact positions.
+   */
+  async findAllPerceptions(exactLocation = false) {
+    const rows = await this.perceptionRepository.find({
+      select: ['id', 'location', 'feeling', 'createdAt'],
       order: { createdAt: 'DESC' }, // Lấy mới nhất
       take: 100, // Giới hạn 100 điểm để không lag bản đồ
     });
+    if (exactLocation) return rows;
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    return rows.map((row) => ({
+      ...row,
+      location: {
+        ...row.location,
+        coordinates: row.location.coordinates.map(round),
+      },
+    }));
   }
 
 }

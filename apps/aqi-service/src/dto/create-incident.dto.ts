@@ -16,22 +16,28 @@
 
 
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  Equals,
+  IsArray,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUrl,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer'; 
 
 class GeoJsonPoint {
-  @IsString()
-  @IsNotEmpty()
+  @Equals('Point')
   type: 'Point';
 
-  @IsNumber({}, { each: true })
-  @IsNotEmpty()
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(2)
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { each: true })
   coordinates: [number, number]; 
 }
 
@@ -48,10 +54,12 @@ export class CreateIncidentDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(2000)
   description: string;
 
   @IsString()
-  @IsUrl()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   @IsOptional()
+  @MaxLength(2048)
   image_url: string;
 }

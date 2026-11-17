@@ -36,7 +36,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { promises as fs } from 'fs';
 import { AqiServiceService } from './aqi-service.service';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -49,6 +49,24 @@ import { GetGreenSpacesDto } from './dto/get-green-spaces.dto';
 import { UpdateIncidentStatusDto } from './dto/update-incident-status.dto'; 
 import { ManageIncidentTypeDto } from './dto/manage-incident-type.dto';
 import { CreatePerceptionDto } from './dto/create-perception.dto';
+
+/** Validates and strips body fields that are not declared in the DTO (no mass assignment). */
+const STRICT_BODY = new ValidationPipe({ whitelist: true });
+
+/** Accepted upload types: extension is chosen by the server, never taken from the client file name. */
+const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+
+/** True when the file's first bytes match the declared image type (client mimetype is not trusted). */
+export function hasImageSignature(head: Buffer, mimetype: string): boolean {
+  if (mimetype === 'image/jpeg') return head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  if (mimetype === 'image/png')
+    return head.length >= 8 && head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mimetype === 'image/webp')
+    return head.length >= 12 && head.subarray(0, 4).toString('ascii') === 'RIFF' && head.subarray(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
+
+const STAFF_ROLES = ['admin', 'government_official'];
 
 @Controller('aqi') 
 
@@ -63,7 +81,7 @@ export class AqiServiceController {
   @UseGuards(AuthGuard('jwt'))
   async createPerception(
     @Req() req: Request,
-    @Body(new ValidationPipe()) dto: CreatePerceptionDto,
+    @Body(STRICT_BODY) dto: CreatePerceptionDto,
   ) {
     const user = req.user as { userId: string };
     return this.aqiServiceService.createPerception(dto, user.userId);
@@ -78,8 +96,10 @@ export class AqiServiceController {
 
   @Get('/perceptions')
   @UseGuards(AuthGuard('jwt'))
-  async findAllPerceptions() {
-    return this.aqiServiceService.findAllPerceptions();
+  async findAllPerceptions(@Req() req: Request) {
+    const user = req.user as { roles?: string[] };
+    const isStaff = STAFF_ROLES.some((role) => user.roles?.includes(role));
+    return this.aqiServiceService.findAllPerceptions(isStaff);
   }
 
   // --- API MỚI: UPLOAD ẢNH ---
@@ -90,22 +110,39 @@ export class AqiServiceController {
       destination: './uploads', 
       filename: (req, file, callback) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-        const ext = extname(file.originalname);
-        callback(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
+        callback(null, `file-${uniqueSuffix}${IMAGE_TYPES[file.mimetype]}`);
       },
     }),
-    limits: { fileSize: 5 * 1024 * 1024 }, // Giới hạn 5MB
+    fileFilter: (req, file, callback) => {
+      if (!IMAGE_TYPES[file.mimetype]) {
+        return callback(new BadRequestException('Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP'), false);
+      }
+      callback(null, true);
+    },
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 }, // Giới hạn 5MB
   }))
-  async uploadFile(@UploadedFile() file: Express.Multer.File) {
+  async uploadFile(@Req() req: Request, @UploadedFile() file: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('Không có file nào được tải lên');
     }
-    
-    // Trả về đường dẫn đầy đủ để Frontend lưu vào DB
-    // Lưu ý: Thay localhost bằng IP Tĩnh WSL (172.27.144.1) hoặc IP Public VPS
-    const serverUrl = 'http://172.27.144.1:3002'; 
-    return { 
-      url: `${serverUrl}/uploads/${file.filename}` 
+    // The mimetype comes from the client: check the real file signature and
+    // delete anything that is not the image it claims to be (e.g. HTML/SVG).
+    const handle = await fs.open(file.path, 'r');
+    const head = Buffer.alloc(12);
+    try {
+      await handle.read(head, 0, 12, 0);
+    } finally {
+      await handle.close();
+    }
+    if (!hasImageSignature(head, file.mimetype)) {
+      await fs.unlink(file.path).catch(() => undefined);
+      throw new BadRequestException('Nội dung file không phải ảnh hợp lệ');
+    }
+
+    // Public base URL from configuration (PUBLIC_BASE_URL_AQI), else the request's own host.
+    const serverUrl = (process.env.PUBLIC_BASE_URL_AQI || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    return {
+      url: `${serverUrl}/uploads/${file.filename}`,
     };
   }
 
@@ -174,7 +211,7 @@ export class AqiServiceController {
   @Roles('citizen')
   async createIncident(
     @Req() req: Request,
-    @Body(new ValidationPipe()) dto: CreateIncidentDto,
+    @Body(STRICT_BODY) dto: CreateIncidentDto,
   ) {
     const userPayload = req.user as { userId: string };
     return this.aqiServiceService.createIncident(dto, userPayload.userId);
@@ -185,7 +222,7 @@ export class AqiServiceController {
   @Roles('admin', 'government_official')
   async updateIncidentStatus(
     @Param('id') id: string,
-    @Body(new ValidationPipe()) dto: UpdateIncidentStatusDto,
+    @Body(STRICT_BODY) dto: UpdateIncidentStatusDto,
   ) {
     return this.aqiServiceService.updateIncidentStatus(id, dto);
   }

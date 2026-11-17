@@ -105,7 +105,10 @@ export class AuthServiceService {
     }
 
     // 3. (Tùy chọn) Cập nhật last_login
-    this.userRepository.update(user.user_id, { last_login: new Date() });
+    // Best effort, but never an unhandled rejection (that would crash the service on Node >= 15).
+    this.userRepository
+      .update(user.user_id, { last_login: new Date() })
+      .catch(() => undefined);
 
     // 4. Tạo JWT Payload
     const payload = {

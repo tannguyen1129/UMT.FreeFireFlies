@@ -15,7 +15,7 @@
  */
 
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { Repository } from 'typeorm';
@@ -25,9 +25,13 @@ import { firstValueFrom } from 'rxjs';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+/** Most green points one user can claim per UTC day. */
+export const MAX_POINTS_PER_DAY = 200;
+
 @Injectable()
 export class UserDataServiceService {
   private readonly logger = new Logger(UserDataServiceService.name);
+  private readonly pointsAwardedToday = new Map<string, { day: string; points: number }>();
 
   private readonly orionLdSubscriptionsUrl: string;
   private readonly webhookUrl: string;
@@ -131,13 +135,28 @@ export class UserDataServiceService {
     return this.userRepository.save(user);
   }
 
+  /**
+   * Client-claimed points are bounded per request (AddPointsDto) and per user per
+   * UTC day (MAX_POINTS_PER_DAY) so the public leaderboard cannot be inflated.
+   * The daily counter is in memory (resets on restart); awarding points on the
+   * server for verified actions would remove the need to trust the client.
+   */
   async addGreenPoints(userId: string, points: number) {
-    const user = await this.userRepository.findOneBy({ user_id: userId });
-    if (user) {
-      user.greenPoints = (user.greenPoints || 0) + points;
-      await this.userRepository.save(user);
-      return { currentPoints: user.greenPoints, added: points };
+    const today = new Date().toISOString().slice(0, 10);
+    const used = this.pointsAwardedToday.get(userId);
+    const usedToday = used?.day === today ? used.points : 0;
+    const granted = Math.min(points, Math.max(0, MAX_POINTS_PER_DAY - usedToday));
+    if (granted === 0) {
+      throw new HttpException('Đã đạt giới hạn điểm xanh trong ngày', HttpStatus.TOO_MANY_REQUESTS);
     }
+    // Atomic increment in SQL: no lost updates under concurrent requests.
+    const result = await this.userRepository.increment({ user_id: userId }, 'greenPoints', granted);
+    if (!result.affected) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+    this.pointsAwardedToday.set(userId, { day: today, points: usedToday + granted });
+    const user = await this.userRepository.findOneBy({ user_id: userId });
+    return { currentPoints: user?.greenPoints ?? null, added: granted };
   }
 
   async getLeaderboard(): Promise<User[]> {

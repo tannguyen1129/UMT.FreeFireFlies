@@ -21,6 +21,7 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto'; 
 import { UpdateUserDto } from './dto/update-user.dto';
+import { AddPointsDto } from './dto/add-points.dto';
 
 @Controller('users')
 export class UserDataServiceController {
@@ -50,9 +51,12 @@ export class UserDataServiceController {
 
   @Post('add-points')
   @UseGuards(AuthGuard('jwt'))
-  async addPoints(@Req() req: Request, @Body('points') points: number) {
+  async addPoints(
+    @Req() req: Request,
+    @Body(new ValidationPipe({ whitelist: true, transform: true })) dto: AddPointsDto,
+  ) {
     const user = req.user as { userId: string };
-    return this.userDataServiceService.addGreenPoints(user.userId, points);
+    return this.userDataServiceService.addGreenPoints(user.userId, dto.points);
   }
 
   @Get('leaderboard')
