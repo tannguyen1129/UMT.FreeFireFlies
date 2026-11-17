@@ -18,12 +18,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationServiceController } from './notification-service.controller';
 import { NotificationServiceService } from './notification-service.service';
+import { ConfigModule } from '@nestjs/config';
 
 describe('NotificationServiceController', () => {
   let controller: NotificationServiceController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ ignoreEnvFile: true })],
       controllers: [NotificationServiceController],
       providers: [{ provide: NotificationServiceService, useValue: {} }],
     }).compile();

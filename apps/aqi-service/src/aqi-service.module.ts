@@ -45,7 +45,7 @@ import { PerceivedAirQuality } from './entities/perceived-air-quality.entity';
       isGlobal: true,
       // Dùng file .env gốc
     }),
-    HttpModule, // Giữ nguyên HttpModule cho việc gọi Orion-LD
+    HttpModule.register({ timeout: Number(process.env.HTTP_TIMEOUT_MS ?? 10_000) }), // default timeout: no Orion call may hang forever
     ScheduleModule.forRoot(),
 
 

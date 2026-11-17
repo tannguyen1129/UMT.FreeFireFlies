@@ -34,6 +34,7 @@ services:
       - USER_SERVICE_URL=${USER_SERVICE_URL}
       - AQI_SERVICE_URL=${AQI_SERVICE_URL}
       - PORT=3000
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3005}
     depends_on:
       - auth-service
       - user-data-service
@@ -57,6 +58,7 @@ services:
       - USER_SERVICE_URL=${USER_SERVICE_URL}
       - HOST=${HOST}  # Quan trọng: Để lắng nghe 0.0.0.0
       - PORT_AUTH=3003
+      - TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-1}
     depends_on:
       - postgres-db
     networks:
@@ -78,6 +80,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - DB_SYNCHRONIZE=${DB_SYNCHRONIZE:-false}
       - NOTIFICATION_WEBHOOK_URL=${NOTIFICATION_WEBHOOK_URL}
+      - FCM_TOPIC_SECRET=${FCM_TOPIC_SECRET:?Set FCM_TOPIC_SECRET in .env}
       # --- SỬA: Thêm HOST để tránh lỗi Connection Refused ---
       - HOST=${HOST} 
       - PORT=3001
@@ -107,7 +110,9 @@ services:
       - DB_SYNCHRONIZE=${DB_SYNCHRONIZE:-false}
       - NOTIFICATION_SERVICE_URL=${NOTIFICATION_SERVICE_URL}
       - PORT_AQI=3002
-      - AQI_SERVICE_PUBLIC_URL=http://localhost:3002
+      - AQI_SERVICE_PUBLIC_URL=${AQI_SERVICE_PUBLIC_URL:-http://localhost:3002}
+      - AQI_OWM_INGESTION=${AQI_OWM_INGESTION:-standalone}  # own database, no research collector
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
     depends_on:
       - postgres-db
     volumes:
@@ -122,6 +127,9 @@ services:
     environment:
       - PORT=3004
       - ORION_LD_URL=${ORION_LD_URL}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      - FCM_TOPIC_SECRET=${FCM_TOPIC_SECRET:?Set FCM_TOPIC_SECRET in .env}
+      - FCM_LEGACY_USER_TOPIC=${FCM_LEGACY_USER_TOPIC:-false}
       - FIREBASE_SERVICE_ACCOUNT_PATH=/run/secrets/firebase-admin-key.json
     expose:
       - "3004"

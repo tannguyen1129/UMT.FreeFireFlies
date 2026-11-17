@@ -34,7 +34,7 @@ import { HttpModule } from '@nestjs/axios';
       // Dùng file .env gốc
     }),
 
-    HttpModule,
+    HttpModule.register({ timeout: Number(process.env.HTTP_TIMEOUT_MS ?? 10_000) }), // no Orion call may hang forever
 
   
     TypeOrmModule.forRootAsync({

@@ -139,8 +139,8 @@ export class AqiServiceController {
       throw new BadRequestException('Nội dung file không phải ảnh hợp lệ');
     }
 
-    // Public base URL from configuration (PUBLIC_BASE_URL_AQI), else the request's own host.
-    const serverUrl = (process.env.PUBLIC_BASE_URL_AQI || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    // Public base URL from configuration (AQI_SERVICE_PUBLIC_URL), else the request's own host.
+    const serverUrl = (process.env.AQI_SERVICE_PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
     return {
       url: `${serverUrl}/uploads/${file.filename}`,
     };

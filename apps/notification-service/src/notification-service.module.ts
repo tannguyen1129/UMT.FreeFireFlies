@@ -26,7 +26,7 @@ import { ConfigModule } from '@nestjs/config';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(), 
-    HttpModule, 
+    HttpModule.register({ timeout: Number(process.env.HTTP_TIMEOUT_MS ?? 10_000) }), // no Orion call may hang forever 
   ],
   controllers: [NotificationServiceController],
   providers: [NotificationServiceService],

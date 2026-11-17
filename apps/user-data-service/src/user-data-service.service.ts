@@ -24,6 +24,7 @@ import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { userNotificationTopic } from '../../shared/notification-topic';
 
 /** Most green points one user can claim per UTC day. */
 export const MAX_POINTS_PER_DAY = 200;
@@ -61,14 +62,16 @@ export class UserDataServiceService {
     this.logger.log(`Webhook URL: ${this.webhookUrl}`);
   }
 
-  async getProfile(userId: string): Promise<Omit<User, 'password_hash'>> {
+  async getProfile(userId: string): Promise<Omit<User, 'password_hash'> & { notification_topic: string | null }> {
     const user = await this.userRepository.findOne({
       where: { user_id: userId },
       relations: ['roles'],
     });
     if (!user) throw new NotFoundException('Không tìm thấy người dùng');
     const { password_hash, ...result } = user;
-    return result;
+    // Private FCM topic the app subscribes to for incident updates (see apps/shared/notification-topic.ts).
+    const topicSecret = this.configService.get<string>('FCM_TOPIC_SECRET');
+    return { ...result, notification_topic: topicSecret ? userNotificationTopic(userId, topicSecret) : null };
   }
 
   async findByEmail(email: string): Promise<User | null> {

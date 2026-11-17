@@ -15,7 +15,9 @@
  */
 
 
-import { Body, Controller, Post, Get, HttpCode, Logger } from '@nestjs/common';
+import { Body, Controller, Post, Get, HttpCode, Logger, UseGuards, ValidationPipe } from '@nestjs/common';
+import { InternalTokenGuard } from './internal-token.guard';
+import { NotifyIncidentDto } from './notify-incident.dto';
 import { NotificationServiceService } from './notification-service.service';
 
 @Controller()
@@ -33,11 +35,12 @@ export class NotificationServiceController {
   // API MỚI: Gửi thông báo cập nhật sự cố
   @Post('notify-incident')
   @HttpCode(200)
-  async notifyIncidentUpdate(@Body() body: { userId: string; status: string; description: string }) {
+  @UseGuards(InternalTokenGuard)
+  async notifyIncidentUpdate(@Body(new ValidationPipe({ whitelist: true })) body: NotifyIncidentDto) {
     this.logger.log(`📩 Yêu cầu gửi thông báo cho User ${body.userId}: ${body.status}`);
     
  
-    await this.notificationService.sendIncidentNotification(body.userId, body.status, body.description);
+    await this.notificationService.sendIncidentNotification(body.userId, body.status, body.description ?? '');
     
     return { success: true };
   }

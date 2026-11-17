@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AddPointsDto, MAX_POINTS_PER_REQUEST } from './dto/add-points.dto';
 import { MAX_POINTS_PER_DAY, UserDataServiceService } from './user-data-service.service';
+import { userNotificationTopic } from '../../shared/notification-topic';
 
 function service(points = { value: 0 }) {
   const repository = {
@@ -39,5 +40,17 @@ describe('addGreenPoints', () => {
     expect(repository.increment).toHaveBeenCalledWith({ user_id: 'u1' }, 'greenPoints', MAX_POINTS_PER_REQUEST);
     await expect(svc.addGreenPoints('u1', 1)).rejects.toBeInstanceOf(HttpException);
     expect((await svc.addGreenPoints('u2', 5)).added).toBe(5);
+  });
+});
+
+describe('GET /users/me notification topic', () => {
+  it('returns the private FCM topic and never the password hash', async () => {
+    const repository = { findOne: jest.fn(async () => ({ user_id: 'u1', email: 'a@b.c', password_hash: 'h', roles: [] })) };
+    const config = { get: (key: string, fallback?: string) =>
+      ({ ORION_LD_URL: 'http://orion/entities', FCM_TOPIC_SECRET: 'k' } as Record<string, string>)[key] ?? fallback };
+    const svc = new UserDataServiceService(repository as never, {} as never, config as never);
+    const profile = await svc.getProfile('u1');
+    expect(profile.notification_topic).toBe(userNotificationTopic('u1', 'k'));
+    expect(profile).not.toHaveProperty('password_hash');
   });
 });

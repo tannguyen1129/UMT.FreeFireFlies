@@ -15,7 +15,9 @@
  */
 
 
-import { Controller, Post, Body, ValidationPipe } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { REGISTER_LIMITS } from './login-throttle';
 import { AuthServiceService } from './auth-service.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { User } from './entities/user.entity';
@@ -26,6 +28,8 @@ export class AuthServiceController {
   constructor(private readonly authServiceService: AuthServiceService) {}
 
   @Post('register')
+  @UseGuards(ThrottlerGuard)
+  @Throttle(REGISTER_LIMITS)
   async register(
     @Body(new ValidationPipe()) registerDto: RegisterUserDto,
   ): Promise<Omit<User, 'password_hash'>> {
@@ -33,6 +37,7 @@ export class AuthServiceController {
   }
 
   @Post('login') 
+  @UseGuards(ThrottlerGuard)
   async login(@Body(new ValidationPipe()) loginDto: LoginUserDto) {
     return this.authServiceService.login(loginDto);
   }

@@ -18,12 +18,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthServiceController } from './auth-service.controller';
 import { AuthServiceService } from './auth-service.service';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LOGIN_THROTTLE } from './login-throttle';
 
 describe('AuthServiceController', () => {
   let authServiceController: AuthServiceController;
 
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot(LOGIN_THROTTLE)],
       controllers: [AuthServiceController],
       providers: [{ provide: AuthServiceService, useValue: {} }],
     }).compile();

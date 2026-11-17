@@ -47,6 +47,7 @@ export class ApiGatewayModule implements NestModule {
         createProxyMiddleware({
           target: authTarget,
           changeOrigin: true,
+          xfwd: true, // pass the client IP on (X-Forwarded-For) for rate limiting
           on: { proxyReq: fixRequestBody },
           proxyTimeout: 10000, 
         }),
@@ -59,6 +60,7 @@ export class ApiGatewayModule implements NestModule {
         createProxyMiddleware({
           target: userTarget,
           changeOrigin: true,
+          xfwd: true, // pass the client IP on (X-Forwarded-For) for rate limiting
           on: { proxyReq: fixRequestBody },
           proxyTimeout: 10000, 
         }),
@@ -71,6 +73,7 @@ export class ApiGatewayModule implements NestModule {
         createProxyMiddleware({
           target: aqiTarget, 
           changeOrigin: true,
+          xfwd: true, // pass the client IP on (X-Forwarded-For) for rate limiting
           proxyTimeout: 130000,
           on: {
             proxyReq: (proxyReq, req, res) => {

@@ -23,6 +23,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LOGIN_THROTTLE } from './login-throttle';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { JwtModule } from '@nestjs/jwt';
     }),
     
     TypeOrmModule.forFeature([User, Role]),
+
+    ThrottlerModule.forRoot(LOGIN_THROTTLE),
 
     // 🚀 SỬA 2: DÙNG .registerAsync CHO JWT
     JwtModule.registerAsync({

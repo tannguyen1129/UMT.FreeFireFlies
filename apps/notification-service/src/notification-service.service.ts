@@ -24,6 +24,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConfigService } from '@nestjs/config';
+import { userNotificationTopic } from '../../shared/notification-topic';
 
 @Injectable()
 export class NotificationServiceService implements OnModuleInit {
@@ -33,6 +34,7 @@ export class NotificationServiceService implements OnModuleInit {
   private readonly firebaseServiceAccountPath: string;
 
   private lastSentTime: Map<string, number> = new Map();
+  private polling = false;
   private readonly COOLDOWN_MS = 30 * 60 * 1000; 
 
   constructor(
@@ -71,6 +73,12 @@ export class NotificationServiceService implements OnModuleInit {
 
   @Cron('*/1 * * * *') 
   async checkAirQualityAndNotify() {
+    // A slow Orion must not stack up one poll per minute.
+    if (this.polling) {
+      this.logger.warn('Previous Orion poll still running; skipping this minute.');
+      return;
+    }
+    this.polling = true;
     try {
       // Gọi Orion
       const response = await firstValueFrom(
@@ -98,6 +106,8 @@ export class NotificationServiceService implements OnModuleInit {
       } else {
         this.logger.error('❌ Lỗi khi tuần tra:', error.message || error);
       }
+    } finally {
+      this.polling = false;
     }
   }
 
@@ -106,16 +116,16 @@ export class NotificationServiceService implements OnModuleInit {
     const timeStr = data.validFrom?.value?.['@value'];
     const stationId = data.id; 
     
-    if (!pm25 || !timeStr) return;
+    if (!pm25 || !timeStr || typeof stationId !== 'string') return;
 
-    const districtName = stationId.split(':').pop().replace('OWM-', '');
+    const districtName = (stationId.split(':').pop() ?? stationId).replace('OWM-', '');
     const lastTime = this.lastSentTime.get(districtName) || 0;
     const now = Date.now();
     
     if (now - lastTime < this.COOLDOWN_MS) return;
     
     if (pm25 > 40) {
-      this.sendAlert(districtName, pm25, timeStr);
+      this.sendAlert(districtName, pm25, timeStr).catch((error) => this.logger.error('❌ Lỗi khi bắn FCM:', error));
       this.lastSentTime.set(districtName, now); 
     }
   }
@@ -165,19 +175,25 @@ export class NotificationServiceService implements OnModuleInit {
       bodyMsg = 'Báo cáo của bạn không hợp lệ hoặc không thể xác minh.';
     }
 
-    const message = {
-      notification: {
-        title: title,
-        body: bodyMsg,
-      },
-      topic: `user_${userId}`,
-    };
-
+    const notification = { title: title, body: bodyMsg };
+    const topics: string[] = [];
     try {
-      await getMessaging().send(message);
-      this.logger.log(`🚀 Đã gửi FCM tới user_${userId}: ${status}`);
+      topics.push(userNotificationTopic(userId, this.configService.get<string>('FCM_TOPIC_SECRET', '')));
     } catch (error) {
-      this.logger.error(`❌ Lỗi gửi FCM Incident:`, error);
+      this.logger.error(`❌ Không gửi FCM sự cố: ${error.message}`);
+    }
+    // Transition only: old app versions subscribe to the guessable user_<id> topic.
+    if (this.configService.get<string>('FCM_LEGACY_USER_TOPIC') === 'true') {
+      topics.push(`user_${userId}`);
+    }
+
+    for (const topic of topics) {
+      try {
+        await getMessaging().send({ notification, topic });
+        this.logger.log(`🚀 Đã gửi FCM sự cố cho user ${userId}: ${status}`);
+      } catch (error) {
+        this.logger.error(`❌ Lỗi gửi FCM Incident:`, error);
+      }
     }
   }
 }

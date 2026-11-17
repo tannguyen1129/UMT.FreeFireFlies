@@ -46,6 +46,23 @@ import {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Who ingests OpenWeather into air_quality_observations / weather_observations and Orion:
+ *  - 'collector' (default): the research collector does (it writes the same tables and the
+ *    same Orion entity IDs); aqi-service must not, or it doubles the OWM quota, races on the
+ *    same upsert keys and writes into the research series.
+ *  - 'standalone': aqi-service ingests itself (product stack with its own database, no collector).
+ */
+export type OwmIngestionMode = 'collector' | 'standalone';
+
+export function owmIngestionMode(value: string | undefined): OwmIngestionMode {
+  const mode = (value ?? 'collector').trim().toLowerCase();
+  if (mode !== 'collector' && mode !== 'standalone') {
+    throw new Error(`AQI_OWM_INGESTION must be 'collector' or 'standalone', got '${value}'`);
+  }
+  return mode;
+}
+
+/**
  * Fields of a new citizen incident. Only citizen-supplied fields are copied:
  * spreading the request body let a client set incident_id (turning save() into
  * an update of someone else's incident), assigned_to_user_id, created_at, etc.
@@ -64,6 +81,9 @@ export function incidentFieldsFromDto(dto: CreateIncidentDto, userId: string) {
 @Injectable()
 export class AqiServiceService implements OnModuleInit {
   private readonly logger = new Logger(AqiServiceService.name);
+  private readonly owmMode: OwmIngestionMode;
+  private owmRunning = false;
+  private weatherRunning = false;
   private readonly ORION_LD_URL: string;
   private readonly OWM_API_KEY: string; 
   private readonly notificationServiceUrl: string;
@@ -120,6 +140,8 @@ export class AqiServiceService implements OnModuleInit {
       'config/research-grid.json',
     );
     this.researchGrid = loadResearchGridConfig(gridPath);
+    this.owmMode = owmIngestionMode(this.configService.get<string>('AQI_OWM_INGESTION'));
+    this.logger.log(`OWM ingestion mode: ${this.owmMode}`);
     this.logger.log(
       `Loaded research grid ${this.researchGrid.version} with ${this.researchGrid.points.length} points`,
     );
@@ -162,6 +184,20 @@ export class AqiServiceService implements OnModuleInit {
 
   @Cron('*/5 * * * *')  
   async handleOwmDataIngestion() {
+    if (this.owmMode !== 'standalone') return; // the research collector ingests OWM
+    if (this.owmRunning) {
+      this.logger.warn('Previous OWM ingestion still running; skipping this cycle.');
+      return;
+    }
+    this.owmRunning = true;
+    try {
+      await this.ingestOwmAirQuality();
+    } finally {
+      this.owmRunning = false;
+    }
+  }
+
+  private async ingestOwmAirQuality() {
     this.logger.log(`Running Data Ingestion Agent for OWM (Grid: ${this.researchGrid.points.length} points)...`);
     
     let savedCount = 0;
@@ -264,6 +300,20 @@ export class AqiServiceService implements OnModuleInit {
 
   @Cron('*/5 * * * *')
   async handleWeatherDataIngestion() {
+    if (this.owmMode !== 'standalone') return; // the research collector ingests weather
+    if (this.weatherRunning) {
+      this.logger.warn('Previous weather ingestion still running; skipping this cycle.');
+      return;
+    }
+    this.weatherRunning = true;
+    try {
+      await this.ingestOwmWeather();
+    } finally {
+      this.weatherRunning = false;
+    }
+  }
+
+  private async ingestOwmWeather() {
     this.logger.log(`Running Data Ingestion Agent for OWM (Weather Grid: ${this.researchGrid.points.length} points)...`);
     
     let savedCount = 0;
@@ -537,8 +587,12 @@ export class AqiServiceService implements OnModuleInit {
   private async getOrCreateGridPoint(
     gridPoint: ResearchGridPointConfig,
   ): Promise<AQGridPoint> {
-    await this.gridPointRepository.upsert(
-      {
+    // Insert missing points only: never re-activate or re-version existing ones
+    // (that used to undo deactivations every 5 minutes).
+    await this.gridPointRepository
+      .createQueryBuilder()
+      .insert()
+      .values({
         code: gridPoint.id,
         name: gridPoint.name,
         latitude: gridPoint.lat,
@@ -546,9 +600,9 @@ export class AqiServiceService implements OnModuleInit {
         source: this.researchGrid.source,
         gridVersion: this.researchGrid.version,
         active: true,
-      },
-      ['code'],
-    );
+      })
+      .orIgnore()
+      .execute();
 
     return this.gridPointRepository.findOneByOrFail({ code: gridPoint.id });
   }
@@ -874,11 +928,11 @@ export class AqiServiceService implements OnModuleInit {
       try {
           // Gọi sang Notification Service chạy ở cổng 3004
           await firstValueFrom(
-              this.httpService.post(`${this.notificationServiceUrl}/notify-incident`, {
-                  userId,
-                  status,
-                  description
-              })
+              this.httpService.post(
+                  `${this.notificationServiceUrl}/notify-incident`,
+                  { userId, status, description },
+                  { headers: { 'X-Internal-Token': this.configService.get<string>('INTERNAL_API_TOKEN', '') } },
+              )
           );
           this.logger.log(`📞 Đã gọi Notification Service cho User ${userId}`);
       } catch (e) {

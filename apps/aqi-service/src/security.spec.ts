@@ -1,7 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { hasImageSignature } from './aqi-service.controller';
-import { incidentFieldsFromDto } from './aqi-service.service';
+import { incidentFieldsFromDto, owmIngestionMode } from './aqi-service.service';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 
 const body = {
@@ -58,5 +58,13 @@ describe('upload signature check', () => {
     expect(hasImageSignature(Buffer.from('<html><script>'), 'image/jpeg')).toBe(false);
     expect(hasImageSignature(Buffer.from('<svg onload=x>'), 'image/png')).toBe(false);
     expect(hasImageSignature(Buffer.from([0xff, 0xd8, 0xff]), 'image/svg+xml')).toBe(false);
+  });
+});
+
+describe('OWM ingestion mode', () => {
+  it('defaults to collector so aqi-service never duplicates the research collector', () => {
+    expect(owmIngestionMode(undefined)).toBe('collector');
+    expect(owmIngestionMode(' Standalone ')).toBe('standalone');
+    expect(() => owmIngestionMode('both')).toThrow("AQI_OWM_INGESTION");
   });
 });

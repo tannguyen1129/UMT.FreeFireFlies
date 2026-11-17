@@ -18,12 +18,18 @@
 
 import { NestFactory } from '@nestjs/core';
 import { AuthServiceModule } from './auth-service.module'; 
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as dotenv from 'dotenv'; 
 
 dotenv.config(); 
 
 async function bootstrap() {
-  const app = await NestFactory.create(AuthServiceModule);
+  const app = await NestFactory.create<NestExpressApplication>(AuthServiceModule);
+
+  // auth-service is only reachable through the API gateway, which appends the client
+  // address to X-Forwarded-For. Trust that many proxy hops so rate limits see the real
+  // client IP (set TRUST_PROXY_HOPS=2 when nginx sits in front of the gateway).
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
   app.enableCors({ origin: '*' });
 
