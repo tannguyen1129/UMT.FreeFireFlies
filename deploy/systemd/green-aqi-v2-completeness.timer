@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Green-AQI v2 window completeness report (until 2026-12-15)
+
+[Timer]
+OnCalendar=*-*-* 01:30:00 UTC
+Persistent=true
+RandomizedDelaySec=5m
+Unit=green-aqi-v2-completeness.service
+
+[Install]
+WantedBy=timers.target

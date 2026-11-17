@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Summarize rolling-origin experiments on their common test prediction keys."""
+"""Summarize rolling-origin experiments on their common test prediction keys.
+
+The promotion candidate is the model with the lowest pooled MAE on the same test
+predictions its gates are scored on, so its gate results are optimistic for it
+(selection on test). gates_by_model therefore reports the same gates for every
+non-persistence model; cite those when comparing models.
+"""
 
 from __future__ import annotations
 
@@ -50,16 +56,60 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def load_experiment(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
+def load_experiment(path: Path, horizon_hours: int) -> dict[tuple[str, str], dict[str, Any]]:
+    """Test predictions keyed by (grid, target time); every row must be for horizon_hours.
+
+    The key has no horizon, so mixing experiments of different horizons would join
+    different forecasts on the same target time; refuse instead.
+    """
     checksums = json.loads((path / "checksums.json").read_text())
     for name, expected in checksums.items():
         if sha256(path / name) != expected:
             raise RuntimeError(f"checksum mismatch: {path.name}/{name}")
-    rows = pq.read_table(path / "predictions.parquet").to_pylist()
+    rows = [row for row in pq.read_table(path / "predictions.parquet").to_pylist() if row["split"] == "test"]
+    horizons = {row.get("horizon_hours") for row in rows}
+    if horizons != {horizon_hours}:
+        raise RuntimeError(f"{path.name}: test horizons {sorted(map(str, horizons))}, expected {horizon_hours}")
+    return {(row["grid_point_code"], row["target_timestamp"].isoformat()): row for row in rows}
+
+
+def promotion_gates(
+    candidate: str,
+    pooled_metrics: dict[str, Any],
+    fold_metrics: dict[str, Any],
+    pooled: dict[str, list[dict[str, Any]]],
+    folds: tuple[str, ...],
+    required_fold_wins: int,
+) -> dict[str, Any]:
+    persistence = pooled_metrics["persistence"]
+    candidate_metrics = pooled_metrics[candidate]
+    fold_wins = sum(
+        fold_metrics[fold]["models"][candidate]["mae"] < fold_metrics[fold]["models"]["persistence"]["mae"]
+        for fold in folds
+    )
+    grids = sorted({row["grid_point_code"] for row in pooled["persistence"]})
+    grid_details: dict[str, Any] = {}
+    grid_wins = 0
+    for grid in grids:
+        base = metrics([row for row in pooled["persistence"] if row["grid_point_code"] == grid])
+        other = metrics([row for row in pooled[candidate] if row["grid_point_code"] == grid])
+        won = other["mae"] < base["mae"]
+        grid_wins += int(won)
+        grid_details[grid] = {"persistence": base, candidate: other, "mae_win": won}
+    criteria = {
+        "pooled_mae_better": candidate_metrics["mae"] < persistence["mae"],
+        "pooled_rmse_better": candidate_metrics["rmse"] < persistence["rmse"],
+        "pooled_r2_better": candidate_metrics["r2"] > persistence["r2"],
+        fold_gate_name(folds, required_fold_wins): fold_wins >= required_fold_wins,
+        "mae_grid_wins_majority": grid_wins > len(grids) / 2,
+    }
     return {
-        (row["grid_point_code"], row["target_timestamp"].isoformat()): row
-        for row in rows
-        if row["split"] == "test"
+        "criteria": criteria,
+        "passed": all(criteria.values()),
+        "fold_mae_wins_vs_persistence": fold_wins,
+        "grid_mae_wins_vs_persistence": grid_wins,
+        "grid_count": len(grids),
+        "grid_details": grid_details,
     }
 
 
@@ -86,7 +136,7 @@ def main() -> None:
     pooled: dict[str, list[dict[str, Any]]] = {model: [] for model in models}
     for fold in folds:
         loaded[fold] = {
-            model: load_experiment(args.experiments_root / f"{args.experiment_prefix}-{fold}-{model}")
+            model: load_experiment(args.experiments_root / f"{args.experiment_prefix}-{fold}-{model}", args.forecast_horizon_hours)
             for model in models
         }
         common = set.intersection(*(set(rows) for rows in loaded[fold].values()))
@@ -98,36 +148,18 @@ def main() -> None:
             fold_metrics[fold]["models"][model] = metrics(rows)
             pooled[model].extend({**row, "fold": fold} for row in rows)
         for key in common:
-            truths = {round(loaded[fold][model][key]["y_true"], 10) for model in MODELS}
+            truths = {round(loaded[fold][model][key]["y_true"], 10) for model in models}
             if len(truths) != 1:
                 raise RuntimeError(f"target mismatch in {fold}: {key}")
 
     pooled_metrics = {model: metrics(rows) for model, rows in pooled.items()}
     candidates = [model for model in models if model != "persistence"]
     best = min(candidates, key=lambda model: pooled_metrics[model]["mae"])
-    persistence = pooled_metrics["persistence"]
-    best_metrics = pooled_metrics[best]
-    fold_wins = sum(
-        fold_metrics[fold]["models"][best]["mae"]
-        < fold_metrics[fold]["models"]["persistence"]["mae"]
-        for fold in folds
-    )
-    grids = sorted({row["grid_point_code"] for row in pooled["persistence"]})
-    grid_details: dict[str, Any] = {}
-    grid_wins = 0
-    for grid in grids:
-        base = metrics([row for row in pooled["persistence"] if row["grid_point_code"] == grid])
-        candidate = metrics([row for row in pooled[best] if row["grid_point_code"] == grid])
-        won = candidate["mae"] < base["mae"]
-        grid_wins += int(won)
-        grid_details[grid] = {"persistence": base, best: candidate, "mae_win": won}
-    gates = {
-        "pooled_mae_better": best_metrics["mae"] < persistence["mae"],
-        "pooled_rmse_better": best_metrics["rmse"] < persistence["rmse"],
-        "pooled_r2_better": best_metrics["r2"] > persistence["r2"],
-        fold_gate_name(folds, args.required_fold_wins): fold_wins >= args.required_fold_wins,
-        "mae_grid_wins_majority": grid_wins > len(grids) / 2,
+    by_model = {
+        model: promotion_gates(model, pooled_metrics, fold_metrics, pooled, folds, args.required_fold_wins)
+        for model in candidates
     }
+    best_gates = by_model[best]
     report = {
         "evaluation_id": args.evaluation_id,
         "dataset_id": args.dataset_id,
@@ -137,14 +169,16 @@ def main() -> None:
         "pooled_common_test": pooled_metrics,
         "ranking_by_pooled_mae": sorted(models, key=lambda model: pooled_metrics[model]["mae"]),
         "promotion_candidate": best,
-        "promotion_gate": {
-            "criteria": gates,
-            "passed": all(gates.values()),
-            "fold_mae_wins_vs_persistence": fold_wins,
-            "grid_mae_wins_vs_persistence": grid_wins,
-            "grid_count": len(grids),
+        "promotion_gate": {key: value for key, value in best_gates.items() if key != "grid_details"},
+        "promotion_selection_note": (
+            "promotion_candidate is chosen by pooled MAE on the same test keys its gates use "
+            "(selection on test); compare models with gates_by_model"
+        ),
+        "gates_by_model": {
+            model: {key: value for key, value in result.items() if key != "grid_details"}
+            for model, result in by_model.items()
         },
-        "grid_comparison": grid_details,
+        "grid_comparison": best_gates["grid_details"],
     }
     args.output_dir.mkdir(parents=True, exist_ok=False)
     summary = args.output_dir / "rolling-origin-summary.json"

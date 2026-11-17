@@ -281,3 +281,23 @@ cd research/ml/protocols
 ots upgrade safe-selector-v2-prospective-lock-2026-11-17.txt.ots safe-selector-v2-prospective-lock.json.ots
 ots verify safe-selector-v2-prospective-lock.json.ots   # or https://opentimestamps.org
 ```
+
+### Monitoring during the window (counts only)
+
+`research/ml/v2_completeness_report.py` runs daily at 01:30 UTC
+(`green-aqi-v2-completeness.timer`, until 2026-12-15) and never reads a PM2.5
+value: due/ok/degraded/missing origins, live inputs from whole-hour rows, first-
+release outcome coverage per day (grid code and hour only, from the pinned SQL),
+whole-hour AQ rows inside the backfill freeze, collector freshness and revision-
+snapshot file health. It emails on any problem and sends an OK summary on
+Mondays (`deploy/scripts/v2-completeness-report.sh`, reports in
+`/opt/green-aqi/research-data/v2-completeness/`).
+
+### OWM revision study (plan registered 2026-11-17)
+
+`research/ml/protocols/owm-revision-study-plan.json` pre-specifies a descriptive
+analysis of the hourly history snapshots (revision size by age, settling time,
+PM level, timing, effect on measured MAE). Because first-release and revised
+values in the window are the v2 outcomes, nothing in the snapshots is read
+before the v2 evaluation; earliest run 2026-12-22T12:00Z.
+

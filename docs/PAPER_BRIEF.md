@@ -153,13 +153,19 @@ h2 (17.07-16.54)/(17.07-16.46) = 0.53/0.61 ~ 87%; h3 (24.02-23.09)/(24.02-22.94)
   history for both inputs and outcome, so it validates v2 on the revised series, not on the
   first-release series that the prospective run and recommendation 4 are about.
 - Short prospective windows; few high-PM hours in Nov-Dec could make the safety gate fail by design.
-- Revision magnitude was measured over a limited period; an hourly revision study is ongoing.
+- Revision magnitude was measured over a limited period; an hourly revision study is ongoing. Its
+  analysis plan was pre-specified and timestamped on 2026-11-17 before any snapshot value was read
+  (research/ml/protocols/owm-revision-study-plan.json: revision size by age, settling time, PM level,
+  timing, and how much scoring against revised values changes measured MAE). It runs only after the
+  v2 evaluation. [TO FILL after 2026-12-22: Q1-Q6 tables]
 
 ## Suggested structure
 1. Introduction (operational nowcasting, why prospective evaluation and pre-registration matter)
 2. Related work [TO FILL: GNN air-quality forecasting; pre-registration in ML; data revisions/vintages
    in forecasting, e.g. real-time vs revised data in macroeconomics]
-3. Data and models
+3. Data and models (M5 baselines: cite gates_by_model from the rolling-origin summaries; only the
+   residual dynamic ST-GNN passes at h2/h3 and no model passes at h1, so choosing the best model on the
+   test folds does not change the conclusion)
 4. Pre-registered protocol
 5. v1 prospective result (null)
 6. Diagnosis: ground-truth revision

@@ -1,0 +1,56 @@
+{
+  "plan_id": "owm-air-pollution-revision-study-v1",
+  "status": "frozen",
+  "registered_at": "2026-11-17",
+  "registered_before": "any snapshot PM2.5 value was inspected (only file counts, point counts and error fields have been checked)",
+  "type": "descriptive, pre-specified analysis plan (no confirmatory hypothesis test, no gate)",
+  "purpose": "Quantify how, how much and how late OpenWeather air_pollution/history PM2.5 values are revised after first publication, and how much scoring live forecasts against revised values changes measured error. Supports contributions 2 and 4 of the paper (docs/PAPER_BRIEF.md).",
+
+  "blinding": {
+    "rule": "The first-release values in the study period are the primary outcome of the safe-selector v2 prospective confirmation, and revised history is its secondary outcome. No snapshot value and no first-release value inside the study period is read, plotted or summarised before the v2 evaluation (research/ml/evaluate_selector_v2_prospective.py) has written evaluation.json.",
+    "allowed_before_unblinding": "file counts, point counts, error fields and file sizes of snapshots (research/ml/v2_completeness_report.py)",
+    "earliest_run": "2026-12-22T12:00:00Z and after the v2 evaluation.json exists (so that every target hour has at least 7 days of snapshots)"
+  },
+
+  "data": {
+    "snapshots": {
+      "source": "/opt/green-aqi/research-data/owm-revisions/*.json.gz, written hourly at minute 07 by deploy/scripts/owm-revision-snapshot.sh (research/ml/owm_revision_snapshot.py)",
+      "content": "for each of the 25 hcmc-grid-v1 points, whole-hour [unix_dt, pm2_5] pairs from air_pollution/history for the 168 h before fetched_at",
+      "notation": "h_f(g, H) = PM2.5 for grid g and whole hour H in the snapshot fetched at f"
+    },
+    "first_release": {
+      "source": "SELECT of research/sql/aq_first_release_hourly.sql (SHA256 9a8ce7223ef3def37e14de3318a4b7561dc270399a2bfbf305790cbdf96dfd9c, pinned by the v2 lock); in practice the frozen snapshot datasets/green-aqi-v6-first-release",
+      "notation": "FR(g, H)"
+    },
+    "forecasts": "v2 prospective artifacts origins-v2/ (persistence, dynamic and v2 predictions) for Q5"
+  },
+
+  "study_period": {
+    "target_hours": "[2026-11-17T01:00:00Z, 2026-12-15T03:00:00Z), whole hours; covers every v2 target (h1 to h3) and lies fully inside snapshot coverage (first snapshot 2026-11-16T07:42Z)",
+    "follow_up": "ages 0 to 168 h after H"
+  },
+
+  "definitions": {
+    "age": "a = f - H in hours for a snapshot fetched at f that contains H",
+    "value_at_age": "v_a(g, H) = h_f(g, H) for the first snapshot with f >= H + a; missing if that snapshot is more than 2 h later than H + a, lacks g (error) or lacks H",
+    "first_history": "v_first(g, H) = value in the earliest snapshot containing H",
+    "final": "v_final(g, H) = v_168(g, H)",
+    "unchanged": "|x - y| < 0.005 ug/m3 (OWM reports two decimals)",
+    "settling_age": "smallest age a* such that the value at every available snapshot age >= a* (up to 168 h) is unchanged relative to v_168; undefined if any age after a* is missing",
+    "age_grid_hours": [1, 3, 6, 12, 24, 48, 72, 120, 168],
+    "pm_strata": "FR(g, H) < 35 and >= 35 ug/m3 (the selector threshold); also FR quintiles over the study period"
+  },
+
+  "analyses": {
+    "Q1_revision_vs_first_release": "For each age in age_grid_hours: n, MAE, median, P90 and max of |v_a - FR|, mean signed (v_a - FR), share unchanged. Pooled and per grid point.",
+    "Q2_settling": "Distribution of settling_age (median, P75, P90) and share of (g, H) settled by 6, 24, 72 and 168 h. Share of (g, H) whose v_168 equals FR (never revised).",
+    "Q3_pm_level": "Q1 at a = 24 and a = 168 within each pm_stratum and FR quintile; absolute and relative (|v_a - FR| / max(FR, 1)).",
+    "Q4_timing": "Q1 at a = 168 by UTC hour of day of H and by day of week, to show whether revisions follow a schedule.",
+    "Q5_evaluation_impact": "Using the v2 artifacts and exact valid keys of the v2 evaluation: MAE of persistence, raw dynamic and v2 at h1, h2 and h3 scored against FR (= the primary result) and against v_a for a in {1, 24, 168}; differences (score vs v_a minus score vs FR) with 95% circular moving block bootstrap CI (24 h blocks, 10,000 draws, seed 2042 + horizon) over per-target-timestamp means, as in research/ml/block_bootstrap.py.",
+    "Q6_live_input_vs_first_release": "Check of the mechanism measured on 2026-11-16: the live current value read in [H - 45 min, H) equals FR by construction; report |FR - v_first| (how often history differs already on first appearance)."
+  },
+
+  "missing_data": "Every table reports n and the number of (g, H) excluded per reason (no FR, snapshot gap > 2 h, point error). No imputation.",
+  "reporting": "All Q1-Q6 tables are reported in full whatever they show, labelled descriptive. Any analysis not listed here is labelled exploratory/post hoc. If the snapshot cron has gaps, the affected ages are reported as missing, never interpolated.",
+  "implementation": "research/ml/analyze_owm_revisions.py, to be written after this plan is published and before unblinding; its SHA256 is recorded in the output together with this plan's SHA256."
+}
