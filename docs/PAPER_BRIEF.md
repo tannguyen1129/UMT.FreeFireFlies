@@ -157,7 +157,9 @@ h2 (17.07-16.54)/(17.07-16.46) = 0.53/0.61 ~ 87%; h3 (24.02-23.09)/(24.02-22.94)
   analysis plan was pre-specified and timestamped on 2026-11-17 before any snapshot value was read
   (research/ml/protocols/owm-revision-study-plan.json: revision size by age, settling time, PM level,
   timing, and how much scoring against revised values changes measured MAE). It runs only after the
-  v2 evaluation. [TO FILL after 2026-12-22: Q1-Q6 tables]
+  v2 evaluation. Amendment 1 (same day, before any value was read) fixed an unobservable age-168 h
+  definition; the analysis code was pinned and timestamped before unblinding.
+  [TO FILL after 2026-12-22: Q1-Q6 tables]
 
 ## Suggested structure
 1. Introduction (operational nowcasting, why prospective evaluation and pre-registration matter)

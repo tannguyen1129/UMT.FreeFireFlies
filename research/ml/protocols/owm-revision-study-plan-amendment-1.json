@@ -1,0 +1,31 @@
+{
+  "amendment_id": "owm-revision-study-plan-amendment-1",
+  "amends": "research/ml/protocols/owm-revision-study-plan.json",
+  "plan_sha256": "e06715e715a666940650c9d85f2830d4468d4cf7686c03f34c94923551b62665",
+  "registered_at": "2026-11-17",
+  "registered_before": "any snapshot or first-release value in the study period was read; found while implementing research/ml/analyze_owm_revisions.py against the snapshot file format only",
+  "changes": [
+    {
+      "item": "definitions.final (age 168 h)",
+      "problem": "Snapshots request [fetched_at - 168 h, fetched_at] and run at minute 07, so a whole hour H appears only at ages up to about 167.1 h. No snapshot with f >= H + 168 h contains H, so v_168 as written could never be observed.",
+      "new_definition": "v_final(g, H) = value in the last snapshot with age <= 168 h that contains (g, H), provided that age is >= 166 h; otherwise missing. Every row labelled a = 168 (Q1-Q5) uses v_final."
+    },
+    {
+      "item": "definitions.settling_age",
+      "clarification": "a* = the earliest snapshot age (0 <= age <= 168 h) with a value for (g, H) such that every value at later ages up to v_final equals v_final within 0.005 ug/m3. Undefined when v_final is missing, or when, at an age >= a*, a snapshot lacks the value or two consecutive snapshots are more than 2 h apart."
+    },
+    {
+      "item": "missing_data reasons",
+      "clarification": "Per age a: 'no_first_release' if FR(g, H) is missing; 'snapshot_gap' if no snapshot exists at or after H + a or the first one is more than 2 h late (for v_final: no snapshot with age in [166, 168] h has the value and none exists in that range); 'value_absent' if the snapshot used lacks grid g (point error) or hour H."
+    },
+    {
+      "item": "Q5 keys",
+      "clarification": "Q5 uses the v2 valid keys (persistence, dynamic and v2 finite; FR present) for which v_1, v_24 and v_final also exist, so scores against FR and against each v_a are paired on identical keys. The number of v2 valid keys dropped for this reason is reported per horizon."
+    },
+    {
+      "item": "Q3 quintiles",
+      "clarification": "Quintile edges are the 20/40/60/80th percentiles of FR over all (g, H) with FR in the study period; the edges are reported."
+    }
+  ],
+  "unchanged": "Questions Q1-Q6, age grid, PM strata, statistics, bootstrap settings, blinding rule and earliest run are unchanged."
+}

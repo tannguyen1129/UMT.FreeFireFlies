@@ -301,3 +301,26 @@ PM level, timing, effect on measured MAE). Because first-release and revised
 values in the window are the v2 outcomes, nothing in the snapshots is read
 before the v2 evaluation; earliest run 2026-12-22T12:00Z.
 
+Amendment 1 (2026-11-17, before any value was read;
+`owm-revision-study-plan-amendment-1.json`): the plan's v_168 is unobservable
+(snapshots at minute 07 with a 168 h lookback contain H only up to ~167.1 h),
+so v_final is the last snapshot containing (g, H) with age in [166, 168] h;
+settling age, missing-data reasons, Q5 pairing and Q3 quintile edges are made
+operational. The analysis `research/ml/analyze_owm_revisions.py` was written
+and tested on synthetic data only and is pinned with the plan and amendment in
+`owm-revision-study-implementation-lock.json` (timestamped). It refuses to run
+before 2026-12-22T12:00Z, without a valid v2 `evaluation.json`, or with a
+first-release snapshot other than the one that evaluation used. Run once:
+
+```bash
+R=$PWD
+docker run --rm --network none --entrypoint python -v "$R:/repo:ro" \
+  -v "$R/datasets:/datasets:ro" -v "$R/experiments:/experiments" \
+  -v /opt/green-aqi/research-data/owm-revisions:/revisions:ro \
+  -v green-aqi-research_prospective_forecasts:/forecasts:ro \
+  -w /repo/research/ml green-aqi-research-prospective-forecast:latest \
+  analyze_owm_revisions.py --first-release-dir /datasets/green-aqi-v6-first-release \
+  --v2-evaluation-dir /experiments/safe-selector-v2-prospective-evaluation \
+  --output-dir /experiments/owm-revision-study --git-commit "$(git rev-parse HEAD)"
+```
+
