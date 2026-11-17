@@ -324,3 +324,30 @@ docker run --rm --network none --entrypoint python -v "$R:/repo:ro" \
   --output-dir /experiments/owm-revision-study --git-commit "$(git rev-parse HEAD)"
 ```
 
+### Practical significance (secondary, registered 2026-11-17)
+
+`research/ml/protocols/practical-significance-plan.json` pre-specifies how the
+v2 result is translated into what people would be told, on the v2 primary
+valid keys: category accuracy (exact and within one) under VN_AQI
+(Quyet dinh 1459/QD-TCMT, Bang 2) and the US EPA 2024 PM2.5 breakpoints, and
+alert skill (POD, FAR, CSI) for EPA >= USG / >= Unhealthy and VN_AQI >= Kem /
+>= Xau, with v2 - persistence and dynamic - persistence differences and 24 h
+block-bootstrap CIs. Hourly values are categorised directly (both indices
+officially use NowCast or 24 h means); this is a stated simplification. Non-
+gating; reported whatever it shows. `analyze_practical_significance.py` was
+tested on synthetic data only and is pinned in
+`practical-significance-implementation-lock.json` (timestamped). It refuses to
+run before 2026-12-15T03:00Z or without the v2 `evaluation.json`. Run once,
+after the evaluation:
+
+```bash
+R=$PWD
+docker run --rm --network none --entrypoint python -v "$R:/repo:ro" \
+  -v "$R/datasets:/datasets:ro" -v "$R/experiments:/experiments" \
+  -v green-aqi-research_prospective_forecasts:/forecasts:ro \
+  -w /repo/research/ml green-aqi-research-prospective-forecast:latest \
+  analyze_practical_significance.py --first-release-dir /datasets/green-aqi-v6-first-release \
+  --v2-evaluation-dir /experiments/safe-selector-v2-prospective-evaluation \
+  --output-dir /experiments/v2-practical-significance --git-commit "$(git rev-parse HEAD)"
+```
+

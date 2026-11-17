@@ -122,6 +122,11 @@ h2 (17.07-16.54)/(17.07-16.46) = 0.53/0.61 ~ 87%; h3 (24.02-23.09)/(24.02-22.94)
   Secondary, non-gating: revised history (v1 definition).
 - [TO FILL after 2026-12-15: results table, gates, interpretation; block-bootstrap CIs next to the
   gated iid CI; whole-hour input audit count; lock SHA256 recorded in evaluation.json]
+- Practical significance (secondary, pre-specified 2026-11-17, non-gating): category accuracy under
+  VN_AQI (QD 1459/QD-TCMT) and US EPA 2024 breakpoints, and alert POD/FAR/CSI (EPA >= USG, >= Unhealthy;
+  VN_AQI >= Kem, >= Xau) for persistence, dynamic and v2, with block-bootstrap CIs. Hourly values are
+  categorised directly (official indices use NowCast/24 h means): state as a simplification.
+  [TO FILL after 2026-12-15]
 
 ## Evaluation protocol details (methods section)
 - Seven gates (all must pass): pooled better than persistence (MAE, RMSE lower, R2 higher) at h2 and h3;

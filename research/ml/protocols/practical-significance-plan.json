@@ -1,0 +1,52 @@
+{
+  "plan_id": "v2-practical-significance-v1",
+  "status": "frozen",
+  "registered_at": "2026-11-17",
+  "registered_before": "the v2 prospective evaluation opens (2026-12-15T03:00Z); no v2-window outcome has been read",
+  "type": "secondary, non-gating, pre-specified descriptive analysis of the safe-selector v2 prospective confirmation",
+  "relation_to_protocol": "Does not change any gate, threshold, window, metric or outcome definition of research/ml/protocols/safe-selector-v2-prospective.json. Reported in full whatever it shows.",
+  "question": "Does the MAE difference between v2, raw dynamic and persistence change what people would be told: the air-quality category of each forecast hour and whether a pollution alert would be issued?",
+
+  "blinding": {
+    "rule": "Runs only after evaluate_selector_v2_prospective.py has written evaluation.json, on the same first-release snapshot that evaluation used.",
+    "earliest_run": "2026-12-15T03:00:00Z (evaluation_opens of the v2 protocol)"
+  },
+
+  "data": {
+    "forecasts": "v2 prospective artifacts origins-v2/ (persistence_prediction, dynamic_prediction, hybrid_prediction = v2)",
+    "outcome": "first-release PM2.5 snapshot datasets/green-aqi-v6-first-release (the v2 primary outcome)",
+    "keys": "exactly the v2 primary valid keys: persistence, dynamic and v2 finite and the first-release outcome present, per horizon h = 1, 2, 3"
+  },
+
+  "scales": {
+    "vn_aqi": {
+      "source": "Quyet dinh 1459/QD-TCMT (Tong cuc Moi truong, 12/11/2019), Bang 2, PM2.5",
+      "breakpoints_ug_m3": [0, 25, 50, 80, 150, 250, 350, 500],
+      "index_values": [0, 50, 100, 150, 200, 300, 400, 500],
+      "rule": "AQI = linear interpolation between the breakpoints (Cong thuc 1 applied to the hourly value), rounded half up to an integer, capped at 500; category by AQI: 0-50 Tot, 51-100 Trung binh, 101-150 Kem, 151-200 Xau, 201-300 Rat xau, >=301 Nguy hai",
+      "categories": ["tot", "trung_binh", "kem", "xau", "rat_xau", "nguy_hai"]
+    },
+    "us_epa_2024": {
+      "source": "US EPA PM NAAQS final rule (89 FR 16202, 2024-03-06; effective 2024-05-06), revised AQI breakpoints for PM2.5",
+      "rule": "concentration truncated to one decimal; Good 0.0-9.0, Moderate 9.1-35.4, Unhealthy for Sensitive Groups 35.5-55.4, Unhealthy 55.5-125.4, Very Unhealthy 125.5-225.4, Hazardous >= 225.5",
+      "categories": ["good", "moderate", "usg", "unhealthy", "very_unhealthy", "hazardous"]
+    },
+    "simplification": "Both official indices use NowCast (hourly) or 24-hour means. Here each forecast and each outcome is a single hourly value, so the category is that of the hourly concentration under each scale's breakpoints. This is stated as a limitation, not corrected. Negative values are clipped to 0 before categorisation."
+  },
+
+  "events": {
+    "epa_usg_or_worse": "EPA category >= Unhealthy for Sensitive Groups (truncated concentration >= 35.5)",
+    "epa_unhealthy_or_worse": "EPA category >= Unhealthy (>= 55.5)",
+    "vn_kem_or_worse": "VN_AQI >= 101 (Kem or worse)",
+    "vn_xau_or_worse": "VN_AQI >= 151 (Xau or worse)"
+  },
+
+  "metrics": {
+    "per_scale": "for persistence, dynamic and v2 at each horizon: exact-category accuracy, within-one-category accuracy, full 6x6 confusion matrix (rows observed, columns forecast)",
+    "per_event": "for each model and horizon: observed events n, hits, misses, false alarms, correct negatives, POD = hits / (hits + misses), FAR = false alarms / (hits + false alarms), CSI = hits / (hits + misses + false alarms); undefined ratios reported as null",
+    "comparisons": "differences v2 - persistence and dynamic - persistence in exact-category accuracy (both scales) and in CSI (each event), with 95% circular moving block bootstrap CI over target timestamps (24 h blocks, 10,000 draws, seed 3042 + horizon): whole timestamps are resampled and the metric recomputed from the summed per-timestamp counts"
+  },
+
+  "reporting": "All tables are reported in full and labelled secondary/descriptive. No conclusion of practical benefit is drawn from a single scale or event; any analysis not listed here is labelled exploratory/post hoc.",
+  "implementation": "research/ml/analyze_practical_significance.py, written and tested on synthetic data before the evaluation opens; its SHA256 and this plan's SHA256 are pinned in practical-significance-implementation-lock.json and recorded in the output."
+}

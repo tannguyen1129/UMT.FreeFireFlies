@@ -1,0 +1,16 @@
+{
+  "lock_id": "practical-significance-implementation-lock",
+  "created_at": "2026-11-17",
+  "created_before": "the v2 evaluation opens (2026-12-15T03:00Z); no v2-window outcome had been read",
+  "purpose": "Pins the secondary practical-significance analysis (VN_AQI and US EPA 2024 categories, alert skill) of the v2 prospective confirmation before unblinding. analyze_practical_significance.py records its own SHA256 in practical-significance.json; it must equal the value below. analyze_owm_revisions.py is pinned because its first-release loader is reused.",
+  "sources_checked": {
+    "vn_aqi": "Quyet dinh 1459/QD-TCMT (12/11/2019) Bang 2, read from the official PDF on cem.gov.vn on 2026-11-17",
+    "us_epa_2024": "EPA PM NAAQS AQI fact sheet (2024-02) and 89 FR 16202"
+  },
+  "tested_on": "synthetic data only (research/ml/test_analyze_practical_significance.py, 8 tests); full-size synthetic run 50,400 forecasts: about 30 s",
+  "files_sha256": {
+    "research/ml/protocols/practical-significance-plan.json": "a34b5882b9a11af82ecbeca2ab321183591f3426f89c1a3e1289fd06cdc66641",
+    "research/ml/analyze_practical_significance.py": "d0727ede2985c195f99d9b26b423b1d5acba067730087dd252a7407d170bec07",
+    "research/ml/analyze_owm_revisions.py": "75905cbce2c0a41a27510c28a59fa83015d0e09e5ee2e12406a1341a06c764c8"
+  }
+}
