@@ -4,9 +4,10 @@ import hashlib
 import json
 import math
 import sqlite3
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
+UTC = timezone.utc  # noqa: UP017
 AQ = {"pm2_5": "µg/m³"}
 WEATHER = {
     "temperature": "°C",
@@ -68,7 +69,14 @@ def sha(raw):
 
 
 def utc(value):
-    d = datetime.fromisoformat(value) if isinstance(value, str) else value
+    d = value
+    if isinstance(value, str):
+        try:
+            d = datetime.fromisoformat(value.replace("Z", "+00:00"))  # noqa: FURB162 - VM2 runs Python 3.10
+        except ValueError:
+            # PostgreSQL suppresses trailing fractional zeros. Python 3.10
+            # fromisoformat only supports exactly 3 or 6 fractional digits.
+            d = datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%f%z")
     if not isinstance(d, datetime) or d.utcoffset() is None:
         raise ValueError("timezone required")
     return d.astimezone(UTC)

@@ -14,3 +14,5 @@ Không huấn luyện. A02–03 dùng 10.000 lượt, seed 42+h và 1042+h, còn
 P2-01 nhập hai snapshot V6 và kiểm kê archive theo manifests/sources.json. P2-02 kiểm tra cutoff trên late.csv và exact.csv. P2-03 replay và khôi phục SQLite theo manifests/legacy.json. Không dùng số ngẫu nhiên hoặc huấn luyện. Fixture chỉ sử dụng trong test.
 
 P2-04 đối chiếu VM2 chỉ đọc, P2-05 quét cửa sổ V2, P2-06 thử API thời tiết một lần. Kết quả trong manifests/vm2.json, coverage.json, weather_probe.json. Phân tích vận hành, không dùng chấm mô hình.
+
+P2-07 shadow VM2, P2-08 restore 16/12, P2-09 inference mô hình cũ trong container chỉ đọc. Chi tiết ở SHADOW_OPERATIONS.md và manifests/shadow_start.json. Kiểm thử cửa sổ mô phỏng không phải bằng chứng cửa sổ vận hành.

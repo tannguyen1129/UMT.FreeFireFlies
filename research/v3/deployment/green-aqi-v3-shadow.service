@@ -1,0 +1,19 @@
+[Unit]
+Description=Green-AQI V3 isolated observation and ICON archive
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/green-aqi-v3/phase2b
+ExecStart=/usr/bin/python3 -B -m pipeline.shadow /home/ubuntu/green-aqi-v3/shadow.sqlite research-grid.json
+ExecStartPost=/usr/bin/python3 -B -m pipeline.verify_shadow /home/ubuntu/green-aqi-v3/shadow.sqlite research-grid.json
+TimeoutStartSec=110
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/green-aqi-v3
+CPUQuota=50%
+MemoryMax=256M

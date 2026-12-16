@@ -53,4 +53,6 @@ Lúc 00:15:21 giờ Việt Nam, VM2 chạy Green-AQI tại d9bbe04. Chỉ đọc
 
 Đã gọi một lần endpoint Open-Meteo forecast từ workspace cho 25 điểm bằng 7 biến cùng đơn vị của runner, dự báo hai ngày UTC. Kiểm tra thứ tự và tọa độ phản hồi với dung sai thử nghiệm 0,25 độ theo từng trục. Giữ giờ tương lai sau lúc nhận. [Manifest](manifests/weather_probe.json) ghi SHA-256 của phản hồi và danh sách trường. Kho data/v3-phase2/weather.sqlite lưu 750 dòng, 30 giờ mỗi điểm. Không có issue time trong phản hồi kiểm tra. generationtime_ms không được dùng làm giờ phát hành. Cả 750 dòng bị chặn ở lớp feature.
 
-Cần nguồn có mã lần chạy, giờ phát hành được kiểm chứng và thời điểm nhận, sau đó mới đo coverage nghiêm ngặt trên luồng mới. Chưa bật lịch ghi bản sao, chưa nối pipeline vào production và chưa chạy mô hình song song. Việc thay đổi dịch vụ cần duyệt riêng. Xem [hướng dẫn](HANDOFF.md).
+## Cập nhật triển khai ngày 17/12
+
+Collector song song đã được bật sau khi xác minh đường truy cập và được duyệt tiếp tục. Nguồn Single Runs ICON có bằng chứng thời điểm công bố trên Open-Meteo. Giữ riêng probe ban đầu không đủ giờ phát hành. VM2 đã nhận batch đầu gồm 600 dòng forecast tương lai, AQ 25 điểm mỗi lượt. Cửa sổ thật đang tích lũy. Không mở Phase 3. Xem [vận hành và khôi phục](SHADOW_OPERATIONS.md) và [bằng chứng khởi động](manifests/shadow_start.json).

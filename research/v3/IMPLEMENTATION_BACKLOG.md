@@ -13,3 +13,7 @@
 ### Cập nhật sau khi truy cập VM2
 
 Đã xác nhận collector và độ phủ AQ theo ingestion trong 24 origin. Đã chạy thử một lần API weather từ workspace. Còn mở nguồn issue time, thu liên tục vào kho có phiên bản, đo coverage nghiêm ngặt trên luồng mới, phục hồi dịch vụ DB trong môi trường riêng và chạy song song trước chuyển production.
+
+### Trạng thái VM2 sau triển khai
+
+Đã kiểm tra nguồn phát hành, bật lịch song song, diễn tập restore và chạy test inference. Chờ cửa sổ thật đầu tiên. Bộ kiểm tra chạy tự động, không tự chuyển pha. Chưa kết luận đủ dữ liệu cho huấn luyện.

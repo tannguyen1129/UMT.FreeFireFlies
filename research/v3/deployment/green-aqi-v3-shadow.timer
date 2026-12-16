@@ -1,0 +1,8 @@
+[Unit]
+Description=Green-AQI V3 sample after each ten-minute observation cycle
+[Timer]
+OnCalendar=*-*-* *:02/10:00 UTC
+AccuracySec=10s
+Persistent=true
+[Install]
+WantedBy=timers.target

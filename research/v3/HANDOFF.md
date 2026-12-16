@@ -42,3 +42,7 @@ python -B -m pipeline.weather_probe ../../config/research-grid.json ../../../../
 ```
 
 cycles trả mã lỗi nếu kiểm tra hai chu kỳ thất bại, yêu cầu mỗi lượt đủ 25 điểm và khoảng cách nằm trong 0,5–1,5 chu kỳ cấu hình. Kết quả chỉ áp dụng cho hai nguồn quan trắc. Không dùng để xác nhận forecast khí tượng.
+
+## Sau triển khai VM2
+
+Xem SHADOW_OPERATIONS.md trước. Máy chủ đã có timer, không chạy lại install.sh. Kiểm tra readiness.json mới nhất và trạng thái systemd. Chỉ ghi nhận cửa sổ thật đã đạt khi window_verified=true, bản sao first-complete.sqlite tồn tại và bài replay thành công. Không sử dụng kết quả fixture thay cho kiểm tra này.

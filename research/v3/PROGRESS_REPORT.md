@@ -25,3 +25,9 @@ Mục tiêu là tách phiên bản, kiểm soát cutoff và dùng chung đặc t
 VM2 đã xác nhận qua VM1. Đọc compose.research.yml, research-collector.service.ts, research-health.service.ts, trạng thái Docker, log và PostgreSQL read-only. Đã chạy pipeline/check_vm2.sh, pipeline.cycles, pipeline.coverage và pipeline.weather_probe. Thêm mã, test và ba manifest, cập nhật báo cáo cùng tài liệu quản lý. Không sửa máy chủ. Cả hai nguồn quan trắc đạt kiểm tra hai chu kỳ, 600/600 cửa sổ AQ đủ theo ingestion. Thiếu giờ phát hành ở 750 hàng forecast khí tượng thử nghiệm. Chưa chạy collector V3 định kỳ. Cần nguồn forecast có bằng chứng phát hành trước đánh giá vận hành đầy đủ.
 
 Kiểm tra cuối gồm bash -n, Ruff, 21 test pipeline, 3 audit và 12 test V2 đạt. Một test inference V2 bỏ qua ở workspace do thiếu mount. Graphify đã cập nhật.
+
+## 17/12/2026 · Collector song song đã chạy
+
+Đọc cấu hình collector, metadata ICON và API Single Runs, backup, grid và schema. Thêm pipeline/shadow.py, verify_shadow.py, deployment/, SHADOW_OPERATIONS.md, manifest và test. Chạy qua SSH trên VM2, dùng docker exec cho SELECT READ ONLY, docker run --rm --network none cho restore và inference, systemd-analyze verify, systemctl start/enable cho unit mới, kiểm tra timer và hash 9 tệp. Khởi động đầu gặp timestamp PostgreSQL 5 chữ số thập phân, đã khắc phục và kiểm tra lại, không xóa dữ liệu. Mẫu ICON khởi tạo 12:00 UTC, công bố 16:24:41 UTC, nhận 17:21:03 UTC ngày 16/12. Service chạy theo lịch thành công, trạng thái gốc vẫn healthy.
+
+26 test pipeline, 3 test audit và 12 test V2 đạt tại workspace. Test inference còn lại đạt trên VM2, tổng cộng 42 test riêng biệt. Ruff và graphify update đã chạy. Cơ chế kiểm tra tự động chờ 24 slot thật, không tự bắt đầu benchmark. Phục hồi thành công trên DB cô lập. Chưa xác nhận độ phủ thật đủ 24h.

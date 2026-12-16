@@ -1,9 +1,9 @@
 """Parse captured response bytes locally. No network or production writes."""
 
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 
-from .events import AQ, WEATHER, append, sha, stamp, utc
+from .events import AQ, UTC, WEATHER, append, sha, stamp, utc
 from .features import HOUR
 
 COLUMNS = (

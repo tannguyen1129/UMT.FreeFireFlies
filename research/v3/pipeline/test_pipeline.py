@@ -423,3 +423,166 @@ class Contract(unittest.TestCase):
         lines = [json.dumps(health), "{}", *rows]
         self.assertTrue(health_report(iter(lines))["observation_check_passed"])
         self.assertFalse(health_report(iter(lines[:-1]))["observation_check_passed"])
+
+    def test_vm2_pg_fractional_timestamps(self):
+        for text in ["2026-12-16T17:20:27.07101+00:00", "2026-12-16T17:20:27.071010Z"]:
+            self.assertEqual(stamp(text), "2026-12-16T17:20:27.071010+00:00")
+
+    def test_icon_metadata(self):
+        from .shadow import run_times
+
+        meta = {
+            "last_run_initialisation_time": int(O.timestamp()),
+            "last_run_availability_time": int((O + 4 * HOUR).timestamp()),
+        }
+        self.assertEqual(run_times(meta, O + 5 * HOUR), (O, O + 4 * HOUR))
+        for now in [O + 3 * HOUR, O + 25 * HOUR]:
+            with self.assertRaises(ValueError):
+                run_times(meta, now)
+        with self.assertRaises(ValueError):
+            run_times(
+                meta | {"last_run_availability_time": int((O - SEC).timestamp())},
+                O + HOUR,
+            )
+
+    def test_icon_capture(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        from .shadow import weather
+
+        meta = {
+            "last_run_initialisation_time": int(O.timestamp()),
+            "last_run_availability_time": int((O + 4 * HOUR).timestamp()),
+        }
+        body = {
+            "latitude": 10,
+            "longitude": 106,
+            "timezone": "GMT",
+            "utc_offset_seconds": 0,
+            "hourly_units": dict(zip(COLUMNS, WEATHER.values(), strict=True)),
+            "hourly": {
+                "time": [(O + i * HOUR).isoformat() for i in range(32)],
+                **{k: [1] * 32 for k in COLUMNS},
+            },
+        }
+        responses = [BytesIO(json.dumps(v).encode()) for v in (meta, [body], meta)]
+        with (
+            patch("pipeline.shadow.clock", return_value=O + 5 * HOUR),
+            patch("pipeline.shadow.urlopen", side_effect=responses) as http,
+        ):
+            self.assertEqual(weather(self.db, GRID["points"])["rows"], 24)
+            self.assertIn("already_archived", weather(self.db, GRID["points"]))
+            self.assertEqual(http.call_count, 3)
+        with self.assertRaises(Missing):
+            asof(self.db, "g", "open-meteo", O + 6 * HOUR, O + 5 * HOUR - SEC, True)
+        _, r = asof(self.db, "g", "open-meteo", O + 6 * HOUR, O + 5 * HOUR, True)
+        self.assertEqual(r["source_issued_at"], stamp(O + 4 * HOUR))
+
+    def test_air_collector_snapshot(self):
+        from unittest.mock import patch
+
+        from .shadow import air
+
+        item = {
+            "grid_id": "g",
+            "valid": stamp(O),
+            "db_ingested": stamp(O + SEC),
+            "value": 3,
+            "payload": {"list": [{"dt": O.timestamp(), "components": {"pm2_5": 3}}]},
+        }
+        with (
+            patch("pipeline.shadow.clock", return_value=O + 2 * SEC),
+            patch(
+                "pipeline.shadow.subprocess.check_output",
+                return_value=json.dumps([item]).encode(),
+            ),
+        ):
+            self.assertEqual(air(self.db, GRID["points"])["rows"], 1)
+        with self.assertRaises(Missing):
+            self.read()
+        with (
+            patch("pipeline.shadow.clock", return_value=O + 2 * SEC),
+            patch(
+                "pipeline.shadow.subprocess.check_output",
+                return_value=json.dumps([item | {"value": 5}]).encode(),
+            ),
+            self.assertRaises(ValueError),
+        ):
+            air(self.db, GRID["points"])
+
+    def test_first_complete_shadow_replays(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        from .shadow import air, status, weather
+        from .verify_shadow import check
+
+        grid = {"points": [{"id": str(i), "lat": 10, "lon": 106} for i in range(25)]}
+        for delta in (-30, -24, -18, -12, -6):
+            init = O + delta * HOUR
+            issued = init + 4 * HOUR
+            meta = {
+                "last_run_initialisation_time": int(init.timestamp()),
+                "last_run_availability_time": int(issued.timestamp()),
+            }
+            body = {
+                "latitude": 10,
+                "longitude": 106,
+                "timezone": "GMT",
+                "utc_offset_seconds": 0,
+                "hourly_units": dict(zip(COLUMNS, WEATHER.values(), strict=True)),
+                "hourly": {
+                    "time": [(init + i * HOUR).isoformat() for i in range(32)],
+                    **{k: [1] * 32 for k in COLUMNS},
+                },
+            }
+            responses = [BytesIO(json.dumps(v).encode()) for v in (meta, [body] * 25)]
+            with (
+                patch("pipeline.shadow.clock", return_value=init + 5 * HOUR),
+                patch("pipeline.shadow.urlopen", side_effect=responses),
+            ):
+                weather(self.db, grid["points"])
+        for delta in range(-23, 1):
+            t = O + delta * HOUR - 3 * SEC
+            rows = [
+                {
+                    "grid_id": p["id"],
+                    "valid": stamp(t),
+                    "db_ingested": stamp(t + SEC),
+                    "value": 3,
+                    "payload": {
+                        "list": [{"dt": t.timestamp(), "components": {"pm2_5": 3}}]
+                    },
+                }
+                for p in grid["points"]
+            ]
+            with (
+                patch("pipeline.shadow.clock", return_value=t + 2 * SEC),
+                patch(
+                    "pipeline.shadow.subprocess.check_output",
+                    return_value=json.dumps(rows).encode(),
+                ),
+            ):
+                aq = air(self.db, grid["points"])
+        log = {
+            "started": stamp(O),
+            "errors": [],
+            "coverage": status(self.db, grid, O),
+            "aq": aq,
+        }
+        self.db.execute(
+            "CREATE TABLE checkpoints(started TEXT PRIMARY KEY,report TEXT NOT NULL)"
+        )
+        self.db.execute(
+            "INSERT INTO checkpoints VALUES(?,?)", (stamp(O), json.dumps(log))
+        )
+        self.db.commit()
+        with patch("builtins.print"):
+            check(self.path, grid)
+        self.assertTrue(self.path.with_name("first-complete.sqlite").exists())
+        self.assertTrue(
+            json.loads(self.path.with_name("readiness.json").read_text())[
+                "window_verified"
+            ]
+        )

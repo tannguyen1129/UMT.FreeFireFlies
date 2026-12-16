@@ -1,0 +1,38 @@
+{
+  "readiness": {
+    "checked": "2026-12-16T17:23:11.212699+00:00",
+    "last_cycle": "2026-12-16T17:23:08.327119+00:00",
+    "coverage": {
+      "aq": 0,
+      "future": 0,
+      "origin": "2026-12-16T17:00:00.000000+00:00",
+      "weather_history": 0
+    },
+    "window_verified": false,
+    "latest_run": {
+      "init": "2026-12-16T12:00:00.000000+00:00",
+      "issued": "2026-12-16T16:24:41.000000+00:00",
+      "checked": "2026-12-16T17:20:59.090211+00:00",
+      "fetched": "2026-12-16T17:21:03.775865+00:00",
+      "metadata_hash": "7f8273583fc9e8be0f4a98aaf4943baad602878f61938f6f61b1513e308c576c",
+      "response_hash": "b5ae73f1ca93562a3c070d94c03eb53905245cac151285db08f9db9f2f931a06"
+    },
+    "latest_aq": {
+      "fetched": "2026-12-16T17:23:08.507571+00:00",
+      "hash": "29087c5d1a79714bb70b8db4eb9e59cad17ff3256b64e7114f20a13204cae681",
+      "rows": 25
+    },
+    "grid_hash": "4c69149510e27d247dd0483c7b5b50aeb627972358c891a691df0acd6e8e0687"
+  },
+  "sha256": {
+    "pipeline/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/collect.py": "64b3f7e5743369949ca79d9d1b82ae81df689a202754131ee1ce5d5e9eed652c",
+    "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5",
+    "pipeline/features.py": "d4bcb53334476fcb715e681aa9e19e4448cc8986badbf4f5f5c32d3bbc9de68e",
+    "pipeline/shadow.py": "8cf02d922abaa9f61574a1bd0696d657481da355df4b52dc5f1b755157bf241b",
+    "pipeline/verify_shadow.py": "95c011647afde8e3b02f83a445275dd5e206fa426352dc1f0555d0b483499cb0",
+    "../../config/research-grid.json": "e8449f40c4949688664a26fcd652c4d3e01f6d4827629231e128f549db5f2096",
+    "deployment/green-aqi-v3-shadow.service": "ff24cb456cc6e283b76803f0243cb2f131793f4dab6f8996f7e48b25f5c6c8a9",
+    "deployment/green-aqi-v3-shadow.timer": "5663df5376299fb991b8ee4779ea7e0e98e592f1978377bf9078e6e923ff5e30"
+  }
+}
