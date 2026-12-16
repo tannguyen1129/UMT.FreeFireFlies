@@ -4,3 +4,7 @@
 - Đối chiếu theo UTC, dùng chính dự báo đã lưu. Mốc created_at chỉ đại diện giờ tạo. Không sửa V2 theo kết quả đối chiếu ingestion.
 - Chọn ngưỡng gần trùng 0,5 µg/m³ trên ≥90% thời gian chung chỉ để thăm dò. Giữ nguyên gate và cách cân chính.
 - Khóa NumPy và PyArrow theo môi trường gốc sau khi bản mới hơn không khớp tuyệt đối. Hoãn thay đổi phương pháp và vận hành đến khi duyệt.
+
+## 17/12/2026
+
+Phase 2 được duyệt. Dùng SQLite riêng để kiểm thử ngoại tuyến, không di chuyển DB production. Chọn cutoff origin UTC bao gồm dấu bằng, AQ 45 phút, weather 24 giờ tính từ issue đến min(slot, cutoff). Chặn mẫu thiếu bằng chứng. R và F tách riêng. Không thay thế forecast khí tượng bằng forecast AQ. Chưa khóa giao thức xác nhận.

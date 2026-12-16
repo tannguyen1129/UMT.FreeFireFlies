@@ -8,3 +8,7 @@
 | A04 | Chẩn đoán | SQL dump và provenance | exact.csv, late.csv, origin_differences.csv |
 
 Không huấn luyện. A02–03 dùng 10.000 lượt, seed 42+h và 1042+h, còn lại xác định.
+
+## Phase 2 ngày 17/12/2026
+
+P2-01 nhập hai snapshot V6 và kiểm kê archive theo manifests/sources.json. P2-02 kiểm tra cutoff trên late.csv và exact.csv. P2-03 replay và khôi phục SQLite theo manifests/legacy.json. Không dùng số ngẫu nhiên hoặc huấn luyện. Fixture chỉ sử dụng trong test.

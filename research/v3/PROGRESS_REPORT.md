@@ -11,3 +11,11 @@
 Đã tái tạo toàn bộ trường trả về bởi evaluate() prospective trong bộ nhớ, so với JSON chính thức sau chuẩn hóa khóa JSON. Lần thử NumPy 2.5.5 và PyArrow 26.0.1 khác ở horizons, chưa xác định riêng tác nhân. Dùng phiên bản đã khóa cho kết quả khớp. Tự tính metric độc lập với sai số cho phép 1e−10, CI và đối chiếu khóa. Không có module test_block_bootstrap riêng, kiểm tra CI khối trong audit.py. Lần cuối 3 test audit đạt, 12 test gốc đạt, 1 bỏ qua vì thiếu mount VM2. Chưa tái inference Torch trên holdout. Kết quả hồi cứu tái tính độc lập giới hạn ở Persistence.
 
 Xem ROOT_CAUSE_ANALYSIS và ISSUE_REGISTER cho phát hiện, giới hạn và mức ưu tiên. Tiếp theo cần duyệt IMPLEMENTATION_BACKLOG, đặc biệt mốc chốt dữ liệu và kiểm tra collector.
+
+## Phase 2 · 17/12/2026
+
+Mục tiêu là tách phiên bản, kiểm soát cutoff và dùng chung đặc trưng. Đã đọc master plan, kết quả audit, prospective_forecast.py, run_static_stgnn.py, owm_forecast_snapshot.py, hai snapshot V6, archive OWM, late.csv và exact.csv. Thêm pipeline/, manifests/, DATA_PIPELINE_V3_REPORT.md và cập nhật backlog, handoff, quyết định, registry, changelog.
+
+Đã chạy docker ps, graphify query/update, python -B -m pipeline.archive, python -B -m unittest pipeline.test_pipeline test_audit, hai suite test_evaluate_selector_v2_* trong research/ml, uvx ruff check và format --check. 17 test pipeline, 3 test audit và 12 test gốc đạt. Một test inference V2 cũ bỏ qua do thiếu mount. Manifest nhất quán qua nhiều lượt chạy. Trích backup bằng tarfile và kiểm tra SHA-256, thử restore SQLite độc lập.
+
+32.525 sự kiện F/R được lưu, 0 đủ tiêu chuẩn vận hành. 701 file forecast AQ, 729 file revision, chưa có forecast khí tượng đủ chứng cứ. P0 về kiểm soát cutoff có kiểm thử ngoại tuyến, chưa xác minh VM2. Cần kiểm chứng collector và source_issued_at trước chạy song song, xem DATA_PIPELINE_V3_REPORT.md.

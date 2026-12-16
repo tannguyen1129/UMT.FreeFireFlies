@@ -1,0 +1,43 @@
+# Phase 2 · Dữ liệu Green-AQI V3
+
+Ngày 17/12/2026, nhánh research/green-aqi-v3. Đã triển khai và kiểm thử ngoại tuyến. **Chưa có mẫu vận hành đủ bằng chứng để huấn luyện theo cutoff nghiêm ngặt.** Không thay đổi kết quả V1/V2, collector, DB production hay mô hình.
+
+## Kết quả trên dữ liệu thực
+
+| Nguồn | Đã đọc | Đã lưu trong SQLite | Đủ điều kiện đầu vào |
+|---|---:|---:|---:|
+| F v6-first-release | 16.850 | 16.850 | 0 |
+| R v6-future | 16.875 | 15.675 | 0 |
+
+F thiếu giờ lấy và ghi nhận của từng phiên bản. R có 1.200 giá trị trống được tính vào coverage, không điền hay thay thế F. Không có dự báo thời tiết đáp ứng đồng thời điều kiện phát hành, lấy và ghi nhận trong bộ dữ liệu này. Kết quả 0 chỉ áp dụng cho hai snapshot nhập ở đây. Không suy rộng rằng các dự báo cũ đều sai.
+
+Đã kiểm kê 701 tệp owm-forecasts và 729 tệp owm-revisions. Nhóm đầu là air_pollution/forecast. Nhóm sau ghi 12 mục lỗi API. Cả hai nhóm chỉ được kiểm kê và băm theo danh sách tệp, không nhập như dự báo khí tượng. Nhãn F và R đã cho chênh lệch tuyệt đối trung bình 3,32007 µg/m³ trên cùng 15.625 khóa 2h trong Phase 1. Độ lệch này khiến việc thay F bằng R thiếu cơ sở.
+
+[Manifest nguồn](manifests/sources.json) ghi phạm vi UTC, số grid, missing, SHA-256 và kiểm tra cutoff. [Manifest kho](manifests/legacy.json) ghi schema, đơn vị, chính sách, số hàng, hash logic tính theo ID sắp xếp. Kho tại data/v3-phase2/legacy.sqlite tính từ gốc dự án, bên ngoài Git. Replay cùng dữ liệu giữ 32.525 sự kiện và cùng hash. Nếu lệch manifest, dừng giao dịch nhập. Không cập nhật manifest cũ khi đổi nguồn.
+
+## Thiết kế và quy tắc
+
+- pipeline/events.py tách F hiện thời, R lịch sử và weather_forecast. Mỗi sự kiện lưu grid, nguồn, valid, issued, fetched, ingested, vintage, SHA-256, cờ chất lượng, đơn vị và giá trị. Khóa phiên bản gồm grid, nguồn, vintage, valid, issued, fetched. Gửi lại đúng nội dung giữ nguyên ID, xung đột cùng khóa bị từ chối. SQLite chặn UPDATE và DELETE qua trigger. Đây là kho nghiên cứu một tiến trình ghi, chưa phải cơ chế chống sửa ở cấp quản trị.
+- pipeline/collect.py nhận phản hồi JSON từ collector đáng tin cậy, lưu bytes và các hàng hợp lệ trong cùng giao dịch. Giờ fetched là lúc nhận xong do bên gọi cung cấp. Giờ ingested do bộ nhập ghi khi xử lý batch, không đại diện thời điểm commit đã được quan sát từ máy khác. Nếu nhập lại payload cũ, không lùi giờ ingested. Với Parquet cũ, raw_payload_hash là hash tệp nguồn và có cờ parquet_only. Không khôi phục giả payload API.
+- pipeline/features.py dùng chung một hàm build cho replay và phục vụ. Mặc định cutoff bằng origin UTC, tính cả mốc bằng nhau. Không chấp nhận cutoff muộn hơn. Các mốc phải có múi giờ. Riêng chuỗi giờ Open-Meteo không ghi offset chỉ được diễn giải theo UTC nếu metadata chỉ định UTC/GMT và offset 0.
+- AQ dùng bản F không cờ lỗi có valid gần nhất trong [slot − 45 phút, slot]. Cùng valid ưu tiên issue rồi lần lấy mới nhất đủ điều kiện. Không lấy R. Dữ liệu phải có fetched và ingested ≤ cutoff. Weather dùng đúng valid của slot, bắt buộc issued ≤ fetched ≤ ingested ≤ cutoff và issued ≤ valid. Không suy issue từ giờ lấy. Mức tối đa 24 giờ từ issue đến thời điểm sớm hơn giữa slot và cutoff là lựa chọn kỹ thuật tạm thời, cần khóa trước nghiên cứu xác nhận.
+- Mỗi điểm có chuỗi 24 giờ × 14 đặc trưng theo thứ tự STGNN cũ. Weather tương lai tách riêng 1–3h × 7 trường. Không nối nhãn tương lai vào history. Nếu thiếu bất kỳ slot bắt buộc nào, báo Missing và không phát tệp đặc trưng. Không nội suy, không tự dùng reanalysis. Mỗi slot có ID sự kiện truy được về nguồn. Export đọc trong một giao dịch, lưu hash grid và hash đặc trưng, từ chối ghi đè.
+- Khi tích hợp, collector phải xác nhận endpoint, grid, đơn vị gốc AQ và issue theo từng bản chạy. Cờ giờ phát hành trống chặn sử dụng weather. Không gán chung một giờ phát hành cho tập forecast pha trộn nhiều lần chạy. Cần kiểm chứng độ trễ commit và đồng bộ đồng hồ trên VM2 trước vận hành.
+
+## Đối chiếu ba hướng huấn luyện
+
+| Phương án | Khả thi hiện tại | Quyết định |
+|---|---|---|
+| R lịch sử | V5 dùng được cho hồi cứu với giới hạn revision và phân phối khác. Weather R V6 thiếu toàn bộ | Chỉ làm đối chứng phát triển, không diễn giải như vận hành |
+| F lưu khi chạy | Hai snapshot hiện tại không chứng minh availability. Thiếu chuỗi forecast khí tượng có issue | Ưu tiên khi thu đủ cửa sổ liên tục và kiểm tra provenance |
+| Tiền huấn luyện R rồi tinh chỉnh F | Có thể dùng R làm dữ liệu ban đầu, chưa có tập F nghiêm ngặt để tinh chỉnh | Hoãn đến khi có F độc lập và chia thời gian trước so sánh |
+
+Chưa huấn luyện hoặc xếp hạng ba phương án. Chỉ so sánh trên cùng khóa, cùng cutoff và schema sau khi các tập đủ điều kiện. Không dùng cửa sổ xác nhận tương lai để tinh chỉnh.
+
+## Bằng chứng kiểm thử và giới hạn vận hành
+
+17 test pipeline gồm ingestion nguyên tử, duplicate, conflict, immutability, revision, NaN, đơn vị, múi giờ, độ mới, issue, sai thứ tự, missing, schema, hash, manifest và replay. Áp quy tắc trên giờ đo thực của 275 lượt trễ tại 150 origin, 118 vị trí đúng giờ thuộc 5 khóa, giao 3 lượt. Dữ liệu số và một số mốc bổ sung trong unit test là fixture cách ly, không tính vào dữ liệu nghiên cứu. 118 lượt thiếu retrieval bị chặn trong kiểm thử, chưa đủ chứng cứ kết luận leakage V2.
+
+Đã khôi phục thử SQLite bằng backup API, integrity_check trả ok và manifest khớp. Trích riêng bản sao PostgreSQL, MongoDB và hai Parquet từ snapshot.tar vào thư mục tạm, bốn hash khớp. Chưa phục hồi vào máy chủ PostgreSQL/MongoDB. /opt/green-aqi vắng mặt, Docker cục bộ không có dịch vụ Green-AQI và chưa xác định được kết nối quản trị VM2. Chưa kiểm tra được hai chu kỳ thu hoặc chạy song song trên VM2. Giữ nguyên production.
+
+Bước tiếp theo là xác minh collector, nguồn issue khí tượng, thời điểm dữ liệu khả dụng sau commit và tỷ lệ cửa sổ 24h đầy đủ theo grid trên VM2. Chỉ tính coverage vận hành từ dữ liệu thu được. Hướng dẫn chạy nằm trong [HANDOFF.md](HANDOFF.md).

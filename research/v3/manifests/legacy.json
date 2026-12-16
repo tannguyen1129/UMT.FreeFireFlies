@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "fields": [
+    "pm2_5",
+    "temperature",
+    "humidity",
+    "pressure",
+    "wind_speed",
+    "wind_direction",
+    "clouds",
+    "rain",
+    "hour_sin",
+    "hour_cos",
+    "day_sin",
+    "day_cos",
+    "latitude",
+    "longitude"
+  ],
+  "weather_units": {
+    "temperature": "°C",
+    "humidity": "%",
+    "pressure": "hPa",
+    "wind_speed": "m/s",
+    "wind_direction": "°",
+    "clouds": "%",
+    "rain": "mm"
+  },
+  "aq_units": {
+    "pm2_5": "µg/m³"
+  },
+  "cutoff": "origin UTC inclusive",
+  "max_aq_seconds": 2700,
+  "max_weather_seconds": 86400,
+  "eligible": 0,
+  "events": {
+    "rows": 32525,
+    "sha256": "f0f04fc376b8d4963588027b58429c19145f82548b58a185cc1a3658920c1cdd"
+  }
+}

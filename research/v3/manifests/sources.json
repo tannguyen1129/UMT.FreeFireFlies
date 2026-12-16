@@ -1,0 +1,47 @@
+{
+  "inputs": {
+    "F": {
+      "dataset": "green-aqi-v6-first-release",
+      "file_sha256": "1c5451fa54b968c39f86514c601f21fff9ddfb9459667f7bd10385a27ec900b4",
+      "rows": 16850,
+      "missing": 0,
+      "start": "2026-11-17T01:00:00.000000+00:00",
+      "last": "2026-12-15T02:00:00.000000+00:00",
+      "grids": 25
+    },
+    "R": {
+      "dataset": "green-aqi-v6-future",
+      "file_sha256": "5164626de749a252bf4c1274db69e22fa8d2ef00121931f2ddedf25c67686526",
+      "rows": 16875,
+      "missing": 1200,
+      "start": "2026-11-17T00:00:00.000000+00:00",
+      "last": "2026-12-15T02:00:00.000000+00:00",
+      "grids": 25
+    }
+  },
+  "archives": {
+    "owm-forecasts": {
+      "files": 701,
+      "sha256": "06d4127e9addd1cfbf091cddf43b8e73d4217baa22ea1cb28a9bdce27ed4d90b",
+      "errors": 0,
+      "first": "20261117T124708Z.json.gz",
+      "last": "20261216T155502Z.json.gz",
+      "weather": false
+    },
+    "owm-revisions": {
+      "files": 729,
+      "sha256": "1ed65ae2643eead65754067d9b0374624efa596cb8ca4b9c7b4ce916c706c940",
+      "errors": 12,
+      "first": "20261116T074221Z.json.gz",
+      "last": "20261216T150702Z.json.gz",
+      "weather": false
+    }
+  },
+  "cutoff_audit": {
+    "after_origin": 275,
+    "origins": 150,
+    "exact_positions": 118,
+    "exact_keys": 5,
+    "exact_late": 3
+  }
+}
