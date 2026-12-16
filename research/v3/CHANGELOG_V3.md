@@ -5,3 +5,5 @@ Tạo workspace và bản sao Phase 0. Bổ sung kiểm kê, mã tái lập, ki�
 ## 17/12/2026
 
 Thêm pipeline/ cho ingestion, kho phiên bản, feature theo cutoff, export và kiểm thử. Bổ sung manifests/ và DATA_PIPELINE_V3_REPORT.md. Không thay đổi protocol hay evaluator V2.
+
+Bổ sung kiểm tra VM2 qua SSH, phân tích hai chu kỳ, quét coverage và nhận forecast khí tượng một lần. Lưu ba manifest, không đưa địa chỉ quản trị hoặc dữ liệu thô vào Git.

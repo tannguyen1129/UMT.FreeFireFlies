@@ -9,3 +9,7 @@
 ## Trạng thái sau triển khai
 
 Đã hoàn thành kho tách biệt, schema, kiểm tra cutoff, replay, export, đối chiếu manifest và kiểm thử ngoại tuyến cho bước 2–4. Bước 1 mới kiểm chứng bản sao tệp và restore SQLite. Việc kết nối production, restore dịch vụ DB, kiểm tra hai chu kỳ và chạy song song ở bước 5 còn mở. Chưa chuyển sang benchmark hoặc thay đổi dịch vụ.
+
+### Cập nhật sau khi truy cập VM2
+
+Đã xác nhận collector và độ phủ AQ theo ingestion trong 24 origin. Đã chạy thử một lần API weather từ workspace. Còn mở nguồn issue time, thu liên tục vào kho có phiên bản, đo coverage nghiêm ngặt trên luồng mới, phục hồi dịch vụ DB trong môi trường riêng và chạy song song trước chuyển production.

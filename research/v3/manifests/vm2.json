@@ -1,0 +1,60 @@
+{
+  "health": {
+    "status": "ok",
+    "checkedAt": "2026-12-16T17:15:21.123Z",
+    "grids": 25,
+    "aq": {
+      "sourceObservedAt": "2026-12-16T17:10:40.000Z",
+      "ingestedAt": "2026-12-16T17:10:41.194Z"
+    },
+    "weather": {
+      "sourceObservedAt": "2026-12-16T17:10:38.000Z",
+      "ingestedAt": "2026-12-16T17:10:38.941Z"
+    },
+    "aqInterval": 10,
+    "weatherInterval": 10,
+    "aqStale": 0,
+    "weatherStale": 0,
+    "aqMissing": 0,
+    "weatherMissing": 0
+  },
+  "coverage_diagnostic": {
+    "end_origin": "2026-12-16T17:00:00+00:00",
+    "origins": 24,
+    "aq_complete_by_ingestion_only": 600,
+    "aq_all25_by_ingestion_only": 24,
+    "weather_sources": [
+      "openweathermap"
+    ],
+    "forecast_tables": 0
+  },
+  "cycles": {
+    "air_quality": {
+      "last_two": [
+        {
+          "at": "2026-12-16T17:00:41.296000+00:00",
+          "complete": true
+        },
+        {
+          "at": "2026-12-16T17:10:41.209000+00:00",
+          "complete": true
+        }
+      ],
+      "recent_two_complete": true
+    },
+    "weather": {
+      "last_two": [
+        {
+          "at": "2026-12-16T17:00:38.811000+00:00",
+          "complete": true
+        },
+        {
+          "at": "2026-12-16T17:10:38.959000+00:00",
+          "complete": true
+        }
+      ],
+      "recent_two_complete": true
+    }
+  },
+  "observation_check_passed": true
+}

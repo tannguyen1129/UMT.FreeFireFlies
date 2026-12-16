@@ -327,3 +327,99 @@ class Contract(unittest.TestCase):
         self.assertEqual(result["history"][-1][0][:8], [3] + [2] * 7)
         self.assertEqual(result["future_weather"]["3"], [[2] * 7])
         self.assertEqual(describe(self.db)["eligible"], 51)
+
+    def test_shadow_coverage(self):
+        from .coverage import coverage
+
+        self.fill()
+        result = coverage(self.db, GRID, O, O + 2 * HOUR)
+        self.assertEqual(result["all_grid_ready"], 1)
+        self.assertEqual(result["complete_by_source"], {"aq": 1, "weather": 1})
+        self.assertEqual(result["grid_origins"], 2)
+        with self.assertRaises(ValueError):
+            coverage(self.db, GRID, O, O)
+
+    def test_collector_cycles(self):
+        from .cycles import summarize
+
+        def cycle(t, n=25):
+            return "log " + json.dumps(
+                {
+                    "event": "collection_completed",
+                    "timestamp": stamp(t),
+                    "source": "air_quality",
+                    "successful_grid_points": n,
+                    "failed_grid_points": 25 - n,
+                }
+            )
+
+        rows = [cycle(O - HOUR / 4), cycle(O)]
+        status = summarize(rows, O)["observations"]
+        self.assertTrue(status["air_quality"]["recent_two_complete"])
+        self.assertFalse(status["weather"]["recent_two_complete"])
+        for lines, now in [
+            (rows, O + HOUR),
+            (rows[:1] * 2, O),
+            (rows + [cycle(O + HOUR / 4, 24)], O + HOUR / 4),
+        ]:
+            self.assertFalse(
+                summarize(lines, now)["observations"]["air_quality"][
+                    "recent_two_complete"
+                ]
+            )
+
+    def test_weather_probe_eligibility(self):
+        from .weather_probe import record
+
+        body = {
+            "timezone": "UTC",
+            "utc_offset_seconds": 0,
+            "latitude": 10,
+            "longitude": 106,
+            "hourly_units": dict(zip(COLUMNS, WEATHER.values(), strict=True)),
+            "hourly": {
+                "time": [O.isoformat(), (O + HOUR).isoformat()],
+                **{k: [1, 2] for k in COLUMNS},
+            },
+        }
+        result = record(self.db, json.dumps([body]).encode(), GRID["points"], O)
+        self.assertEqual(result["future_rows"], 1)
+        self.assertEqual(
+            result, record(self.db, json.dumps([body]).encode(), GRID["points"], O)
+        )
+        self.assertEqual(describe(self.db)["events"]["rows"], 1)
+        self.assertEqual(describe(self.db)["eligible"], 0)
+        body["latitude"] = 0
+        with self.assertRaises(ValueError):
+            record(self.db, json.dumps([body]).encode(), GRID["points"], O)
+
+    def test_vm2_evidence(self):
+        from .cycles import health_report
+
+        health = {
+            "checkedAt": stamp(O),
+            "status": "ok",
+            "grids": 25,
+            "weatherInterval": 10,
+            "aqInterval": 10,
+            "aqMissing": 0,
+            "weatherMissing": 0,
+            "aqStale": 0,
+            "weatherStale": 0,
+        }
+        rows = [
+            json.dumps(
+                {
+                    "event": "collection_completed",
+                    "timestamp": stamp(O - i * HOUR / 6),
+                    "source": source,
+                    "successful_grid_points": 25,
+                    "failed_grid_points": 0,
+                }
+            )
+            for source in ("weather", "air_quality")
+            for i in (1, 0)
+        ]
+        lines = [json.dumps(health), "{}", *rows]
+        self.assertTrue(health_report(iter(lines))["observation_check_passed"])
+        self.assertFalse(health_report(iter(lines[:-1]))["observation_check_passed"])

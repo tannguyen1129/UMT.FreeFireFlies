@@ -1,6 +1,6 @@
 # Phase 2 · Dữ liệu Green-AQI V3
 
-Ngày 17/12/2026, nhánh research/green-aqi-v3. Đã triển khai và kiểm thử ngoại tuyến. **Chưa có mẫu vận hành đủ bằng chứng để huấn luyện theo cutoff nghiêm ngặt.** Không thay đổi kết quả V1/V2, collector, DB production hay mô hình.
+Ngày 17/12/2026, nhánh research/green-aqi-v3. Đã kiểm thử ngoại tuyến và kiểm tra trực tiếp VM2 qua VM1. **Chưa có mẫu vận hành đủ bằng chứng để huấn luyện theo cutoff nghiêm ngặt.** Không thay đổi kết quả V1/V2, collector, DB production hay mô hình.
 
 ## Kết quả trên dữ liệu thực
 
@@ -38,6 +38,19 @@ Chưa huấn luyện hoặc xếp hạng ba phương án. Chỉ so sánh trên c
 
 17 test pipeline gồm ingestion nguyên tử, duplicate, conflict, immutability, revision, NaN, đơn vị, múi giờ, độ mới, issue, sai thứ tự, missing, schema, hash, manifest và replay. Áp quy tắc trên giờ đo thực của 275 lượt trễ tại 150 origin, 118 vị trí đúng giờ thuộc 5 khóa, giao 3 lượt. Dữ liệu số và một số mốc bổ sung trong unit test là fixture cách ly, không tính vào dữ liệu nghiên cứu. 118 lượt thiếu retrieval bị chặn trong kiểm thử, chưa đủ chứng cứ kết luận leakage V2.
 
-Đã khôi phục thử SQLite bằng backup API, integrity_check trả ok và manifest khớp. Trích riêng bản sao PostgreSQL, MongoDB và hai Parquet từ snapshot.tar vào thư mục tạm, bốn hash khớp. Chưa phục hồi vào máy chủ PostgreSQL/MongoDB. /opt/green-aqi vắng mặt, Docker cục bộ không có dịch vụ Green-AQI và chưa xác định được kết nối quản trị VM2. Chưa kiểm tra được hai chu kỳ thu hoặc chạy song song trên VM2. Giữ nguyên production.
+Đã khôi phục thử SQLite bằng backup API, integrity_check trả ok và manifest khớp. Trích riêng bản sao PostgreSQL, MongoDB và hai Parquet từ snapshot.tar vào thư mục tạm, bốn hash khớp. Chưa phục hồi vào máy chủ PostgreSQL/MongoDB. Đã xác minh hai chu kỳ thu trên VM2 sau khi được cung cấp đường quản trị. Không sửa production.
 
-Bước tiếp theo là xác minh collector, nguồn issue khí tượng, thời điểm dữ liệu khả dụng sau commit và tỷ lệ cửa sổ 24h đầy đủ theo grid trên VM2. Chỉ tính coverage vận hành từ dữ liệu thu được. Hướng dẫn chạy nằm trong [HANDOFF.md](HANDOFF.md).
+## Kiểm tra trực tiếp qua VM1 ngày 17/12/2026
+
+Lúc 00:15:21 giờ Việt Nam, VM2 chạy Green-AQI tại d9bbe04. Chỉ đọc endpoint nội bộ, log collector và truy vấn PostgreSQL trong giao dịch READ ONLY. [Bằng chứng VM2](manifests/vm2.json) ghi giờ UTC.
+
+- Chu kỳ thực tế 10 phút. Hai lượt gần nhất lúc 00:00 và 00:10 đều thu thành công 25/25 điểm cho mỗi nguồn AQ và thời tiết. Không thiếu điểm, không có điểm quá hạn tại lúc kiểm tra. Đây là ảnh chụp trạng thái, không bảo đảm dịch vụ chạy liên tục sau đó.
+- Với 24 origin kết thúc lúc 00:00 ngày 17/12 giờ Việt Nam, 600/600 cửa sổ điểm–origin có đủ 24 slot AQ theo giờ ingestion. Truy vấn chọn dạng payload có list, valid thuộc 45 phút trước hoặc đúng slot, ingested không muộn hơn slot. Đây là chẩn đoán trên trạng thái DB cuối, không xác nhận fetched_at, phiên bản lúc đọc hay thời điểm commit.
+- Nguồn weather_observations trong 24 giờ là OpenWeather. Không thấy bảng tên chứa forecast trong schema public. Hai tệp OWM forecast gần nhất vẫn thuộc dự báo AQ. Chưa có bằng chứng kho forecast khí tượng đáp ứng điều kiện phát hành.
+- [Quét cửa sổ V2](manifests/coverage.json) trên legacy.sqlite cho 0/16.800 cửa sổ từng điểm đạt chuẩn nghiêm ngặt, 0/672 origin đủ toàn lưới. Khác thời kỳ và điều kiện so với 600 cửa sổ VM2 nên không so tỷ lệ trực tiếp.
+
+## Thử nhận dự báo khí tượng
+
+Đã gọi một lần endpoint Open-Meteo forecast từ workspace cho 25 điểm bằng 7 biến cùng đơn vị của runner, dự báo hai ngày UTC. Kiểm tra thứ tự và tọa độ phản hồi với dung sai thử nghiệm 0,25 độ theo từng trục. Giữ giờ tương lai sau lúc nhận. [Manifest](manifests/weather_probe.json) ghi SHA-256 của phản hồi và danh sách trường. Kho data/v3-phase2/weather.sqlite lưu 750 dòng, 30 giờ mỗi điểm. Không có issue time trong phản hồi kiểm tra. generationtime_ms không được dùng làm giờ phát hành. Cả 750 dòng bị chặn ở lớp feature.
+
+Cần nguồn có mã lần chạy, giờ phát hành được kiểm chứng và thời điểm nhận, sau đó mới đo coverage nghiêm ngặt trên luồng mới. Chưa bật lịch ghi bản sao, chưa nối pipeline vào production và chưa chạy mô hình song song. Việc thay đổi dịch vụ cần duyệt riêng. Xem [hướng dẫn](HANDOFF.md).

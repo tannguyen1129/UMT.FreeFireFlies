@@ -19,3 +19,9 @@ Mục tiêu là tách phiên bản, kiểm soát cutoff và dùng chung đặc t
 Đã chạy docker ps, graphify query/update, python -B -m pipeline.archive, python -B -m unittest pipeline.test_pipeline test_audit, hai suite test_evaluate_selector_v2_* trong research/ml, uvx ruff check và format --check. 17 test pipeline, 3 test audit và 12 test gốc đạt. Một test inference V2 cũ bỏ qua do thiếu mount. Manifest nhất quán qua nhiều lượt chạy. Trích backup bằng tarfile và kiểm tra SHA-256, thử restore SQLite độc lập.
 
 32.525 sự kiện F/R được lưu, 0 đủ tiêu chuẩn vận hành. 701 file forecast AQ, 729 file revision, chưa có forecast khí tượng đủ chứng cứ. P0 về kiểm soát cutoff có kiểm thử ngoại tuyến, chưa xác minh VM2. Cần kiểm chứng collector và source_issued_at trước chạy song song, xem DATA_PIPELINE_V3_REPORT.md.
+
+## Phase 2 · Kiểm tra trực tiếp ngày 17/12/2026
+
+VM2 đã xác nhận qua VM1. Đọc compose.research.yml, research-collector.service.ts, research-health.service.ts, trạng thái Docker, log và PostgreSQL read-only. Đã chạy pipeline/check_vm2.sh, pipeline.cycles, pipeline.coverage và pipeline.weather_probe. Thêm mã, test và ba manifest, cập nhật báo cáo cùng tài liệu quản lý. Không sửa máy chủ. Cả hai nguồn quan trắc đạt kiểm tra hai chu kỳ, 600/600 cửa sổ AQ đủ theo ingestion. Thiếu giờ phát hành ở 750 hàng forecast khí tượng thử nghiệm. Chưa chạy collector V3 định kỳ. Cần nguồn forecast có bằng chứng phát hành trước đánh giá vận hành đầy đủ.
+
+Kiểm tra cuối gồm bash -n, Ruff, 21 test pipeline, 3 audit và 12 test V2 đạt. Một test inference V2 bỏ qua ở workspace do thiếu mount. Graphify đã cập nhật.

@@ -29,3 +29,16 @@ python -m pipeline.export "$DEV_DB" "$GRID_JSON" "$ORIGIN" "$NEW_OUTPUT"
 ```
 
 Với lịch sử OWM dùng --kind R. Nếu thiếu issue, bỏ toàn bộ tham số --issued-at và giá trị, batch weather được gắn cờ. Export chỉ thành công khi đủ 24 giờ và các horizon cho mọi điểm. Đọc DATA_PIPELINE_V3_REPORT.md trước khi cân nhắc tích hợp. Chưa cấu hình lịch thu hoặc thay đổi deployment.
+
+## Kiểm tra Phase 2 từ workspace
+
+Chạy trong research/v3. Hai biến SSH đại diện cho đích quản trị đã được xác nhận. Lệnh đầu chỉ đọc thông tin Green-AQI trên VM2 và tóm tắt cục bộ. Lệnh cuối gửi tọa độ grid nghiên cứu tới endpoint công khai Open-Meteo một lần và ghi SQLite riêng. Không ghi đè các manifest đã lưu.
+
+```bash
+set -o pipefail
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$VM1" "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $VM2 bash -s" < pipeline/check_vm2.sh | python -B -m pipeline.cycles
+python -B -m pipeline.coverage ../../../../data/v3-phase2/legacy.sqlite ../../config/research-grid.json 2026-11-17T00:00Z 2026-12-15T00:00Z
+python -B -m pipeline.weather_probe ../../config/research-grid.json ../../../../data/v3-phase2/weather.sqlite
+```
+
+cycles trả mã lỗi nếu kiểm tra hai chu kỳ thất bại, yêu cầu mỗi lượt đủ 25 điểm và khoảng cách nằm trong 0,5–1,5 chu kỳ cấu hình. Kết quả chỉ áp dụng cho hai nguồn quan trắc. Không dùng để xác nhận forecast khí tượng.

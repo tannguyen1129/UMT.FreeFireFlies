@@ -1,0 +1,113 @@
+{
+  "start": "2026-11-17T00:00:00.000000+00:00",
+  "end_exclusive": "2026-12-15T00:00:00.000000+00:00",
+  "origins": 672,
+  "grid_origins": 16800,
+  "complete_by_source": {
+    "aq": 0,
+    "weather": 0
+  },
+  "complete_by_grid": {
+    "HCMC-G001": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G002": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G003": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G004": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G005": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G006": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G007": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G008": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G009": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G010": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G011": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G012": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G013": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G014": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G015": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G016": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G017": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G018": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G019": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G020": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G021": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G022": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G023": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G024": {
+      "aq": 0,
+      "weather": 0
+    },
+    "HCMC-G025": {
+      "aq": 0,
+      "weather": 0
+    }
+  },
+  "all_grid_ready": 0
+}

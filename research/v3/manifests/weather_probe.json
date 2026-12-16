@@ -1,0 +1,18 @@
+{
+  "hash": "67d3d55f4cf23d8867a92847140ca3fef070802b64cf774feb1f96148bff70e1",
+  "fetched_at": "2026-12-16T17:15:37.191217+00:00",
+  "grids": 25,
+  "future_rows": 750,
+  "eligible": 0,
+  "metadata_keys": [
+    "elevation",
+    "generationtime_ms",
+    "hourly",
+    "hourly_units",
+    "latitude",
+    "longitude",
+    "timezone",
+    "timezone_abbreviation",
+    "utc_offset_seconds"
+  ]
+}
