@@ -1,0 +1,13 @@
+id,priority,classification,finding,evidence,action
+01,P0,Methodological limitation,275 lần ingestion sau origin tại 150 giờ,late.csv,Khóa quy tắc cutoff và ghi nhận availability
+02,P0,Unverified hypothesis,118 vị trí có thể dùng phiên bản khác trước upsert,exact.csv,Đối chiếu lịch sử thay đổi và log API
+03,P0,Engineering improvement opportunity,Chưa xác minh collector đang chạy,ENVIRONMENT_INVENTORY.md,Kiểm tra VM2 và cảnh báo gián đoạn
+04,P1,Data-quality issue,R thiếu 1200 AQ và trống weather,DATA_VINTAGE_REPORT.md,Báo coverage và giữ mẫu giao
+05,P1,Methodological limitation,Chỉ 6 đến 15 chuỗi riêng biệt,DATA_INTEGRITY_REPORT.md,Lập bản đồ ô nguồn và phân tích theo nhóm
+06,P1,Methodological limitation,Lợi ích tập trung ở tuần 2 và delta tự tương quan,STATISTICAL_VALIDITY_REPORT.md,Đăng ký trước phân tích khối
+07,P1,Unverified hypothesis,Cực trị 733.21 và chuyển phân phối V5,RETROSPECTIVE_DISCREPANCY_REPORT.md,Đối chiếu nguồn trạm và mùa
+08,P1,Methodological limitation,Thiếu issue time và giá trị thời tiết khi phục vụ,TEMPORAL_INTEGRITY_REPORT.md,Lưu snapshot API nguyên bản có phiên bản
+09,P1,Methodological limitation,Ngưỡng 35 cố định và thiếu ablation cùng baseline mở rộng,GREEN_AQI_V3_MASTER_PLAN.md,Để Phase 3 sau phê duyệt
+10,P2,Engineering improvement opportunity,Replay nhạy môi trường Python,test_audit.py,Khóa dependency và kiểm tra CI
+11,P2,Engineering improvement opportunity,Backup cùng ổ và chưa kiểm tra restore,PROJECT_INVENTORY.md,Thử restore môi trường tách biệt
+12,P3,Engineering improvement opportunity,Thiếu hiển thị coverage theo nhóm,DATA_INTEGRITY_REPORT.md,Thêm biểu đồ sau khi khóa định nghĩa

@@ -1,0 +1,7 @@
+# Kiểm định V2
+
+50.400 khóa duy nhất, 16.800 mỗi horizon. Kiểm tra đủ cả ba dự báo hữu hạn, không có origin suy giảm trong báo cáo. MAE là trung bình trị tuyệt đối, RMSE lấy căn sau trung bình bình phương, R² = 1 − SSE/SST, null nếu đích hằng. Tái tính độc lập cả ba chỉ số trên F và phần R hợp lệ. Tại 2h/3h V2 thắng Persistence theo MAE, RMSE và R², thắng 19/25 và 20/25 điểm, thắng 3/4 tuần mỗi horizon. Gate 1h, an toàn mức cao, giữ lợi ích Dynamic và integrity theo evaluator đạt. Gate CI trượt. Kết luận chính thức supported=false, 6/7. Giới hạn kiểm tra ingestion trình bày riêng trong TEMPORAL_INTEGRITY_REPORT.
+
+Chênh lệch MAE V2 trừ Persistence lấy trung bình 25 điểm từng target-hour, bootstrap percentile 10.000 lần, seed 42+h. CI 95% là [−0,05595; 0,02803] và [−0,08909; 0,01652]. Gom theo giờ giữ phụ thuộc không gian trong giờ. Tự tương quan trễ 1 của delta là 0,438 / 0,614 nên giả thiết giờ độc lập yếu. Bootstrap khối vòng 12/24/48h seed 1042+h đều chứa 0. Khối 24h cho [−0,03717; 0,00410] và [−0,07769; 0,00051]. Không thay gate bằng phân tích phụ.
+
+Tuần tính theo origin, mỗi tuần 168 giờ. Delta 2h lần lượt −0,00868 / −0,04482 / +0,01156 / −0,01241. Delta 3h −0,00996 / −0,12110 / +0,01800 / −0,02680. Tuần 2 đóng góp khoảng 82% và 87% tổng lợi ích ròng, tuần 3 đảo dấu. Với 1.263 ca cao, mức giảm 3,29% / 6,38% chỉ mô tả lát cắt. Bốn tuần chưa đo được độ ổn định theo mùa. Không coi từng grid-hour là phép thử độc lập.
