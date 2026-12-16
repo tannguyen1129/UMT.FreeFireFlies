@@ -12,3 +12,5 @@ Phase 2 được duyệt. Dùng SQLite riêng để kiểm thử ngoại tuyến
 Kiểm tra qua VM1 bằng đường quản trị do chủ dự án xác nhận. Chỉ đọc dịch vụ và DB VM2. Không dùng độ phủ theo ingestion để thay thế bằng chứng truy xuất phiên bản. Tách lần lấy weather thực khỏi DB lịch sử và chặn các hàng thiếu issue.
 
 Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân biệt giờ init, công bố trên Open-Meteo, giờ nhận và giờ ghi V3. Thu AQ qua bản trích DB chỉ đọc để không nhân số cuộc gọi tới OWM. Chạy timer V3 riêng, dừng ở lớp dữ liệu. Dùng template0 cho restore cô lập vì DB mặc định có extension phụ thuộc PostGIS.
+
+17/12/2026 · Phase 3 giữ Persistence làm đối chứng và mặc định. Xem benchmark/MODEL_SELECTION_REPORT.md.

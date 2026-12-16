@@ -1,0 +1,211 @@
+{
+  "dataset": "green-aqi-v5-holdout-2025",
+  "checksums": {
+    "README.md": "1d588674e143e5407cad8ead959b86380179834e5095a531d1684f8cf02837ef",
+    "air_quality.parquet": "523c8ba954f1f7671bde5900a09e5a7c6da4e856c5bed2bbda1dfe470dd4231c",
+    "grid.json": "ccecf1620b936d688bc5583205fae0a00caf8f035858b065b88d2328ee737e11",
+    "weather.parquet": "3b5f165fd605e5af27b7e3c03e60376ccea25919d124049584f8f217640df0f3"
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "train": 1196,
+      "train_start": "2025-09-30 23:00:00+00:00",
+      "last_training_target": "2025-11-19 21:00:00+00:00",
+      "valid": 336,
+      "start": "2025-11-19 22:00:00+00:00",
+      "end_exclusive": "2025-12-03 22:00:00+00:00",
+      "costs": {
+        "M0": {
+          "fit_s": 0,
+          "ms_per_origin": 0.00022764880841783625,
+          "parameters": null
+        },
+        "M1": {
+          "fit_s": 0,
+          "ms_per_origin": 0.0003083630959043235,
+          "parameters": null
+        },
+        "M2": {
+          "fit_s": 0.011569805000362976,
+          "ms_per_origin": 0.0012211755937468773,
+          "parameters": null
+        },
+        "M3": {
+          "fit_s": 0.9288494829997944,
+          "ms_per_origin": 0.07312192559538744,
+          "parameters": null
+        },
+        "M4": {
+          "fit_s": 4.9431290580005225,
+          "ms_per_origin": 0.12413513392825085,
+          "parameters": 2259
+        },
+        "M5": {
+          "fit_s": 2.712219331999222,
+          "ms_per_origin": 0.12945580654862474,
+          "parameters": 2259
+        },
+        "M6": {
+          "fit_s": 3.132664988000215,
+          "ms_per_origin": 0.15768696428473222,
+          "parameters": 2259
+        },
+        "M6_direct": {
+          "fit_s": 2.7943324629995914,
+          "ms_per_origin": 0.11615481250124676,
+          "parameters": 2259
+        },
+        "M6_gate": {
+          "fit_s": 3.132664988000215,
+          "ms_per_origin": 0.15801454761848227,
+          "parameters": null
+        },
+        "frozen_dynamic": {
+          "fit_s": 0,
+          "ms_per_origin": 1.3598696964273975,
+          "parameters": null
+        },
+        "M7": {
+          "fit_s": 0,
+          "ms_per_origin": 1.3601148452375171,
+          "parameters": null
+        }
+      }
+    },
+    {
+      "fold": 2,
+      "train": 1532,
+      "train_start": "2025-09-30 23:00:00+00:00",
+      "last_training_target": "2025-12-03 21:00:00+00:00",
+      "valid": 336,
+      "start": "2025-12-03 22:00:00+00:00",
+      "end_exclusive": "2025-12-17 22:00:00+00:00",
+      "costs": {
+        "M0": {
+          "fit_s": 0,
+          "ms_per_origin": 0.0003112232131267471,
+          "parameters": null
+        },
+        "M1": {
+          "fit_s": 0,
+          "ms_per_origin": 0.0003855327360638295,
+          "parameters": null
+        },
+        "M2": {
+          "fit_s": 0.007248154999615508,
+          "ms_per_origin": 0.0012930327400118543,
+          "parameters": null
+        },
+        "M3": {
+          "fit_s": 1.1660802280002827,
+          "ms_per_origin": 0.08358283630947144,
+          "parameters": null
+        },
+        "M4": {
+          "fit_s": 3.205849812999986,
+          "ms_per_origin": 0.09675500297676297,
+          "parameters": 2259
+        },
+        "M5": {
+          "fit_s": 3.136613147999924,
+          "ms_per_origin": 0.10657641368944885,
+          "parameters": 2259
+        },
+        "M6": {
+          "fit_s": 3.3923591269995086,
+          "ms_per_origin": 0.11204354166780138,
+          "parameters": 2259
+        },
+        "M6_direct": {
+          "fit_s": 4.50982816800024,
+          "ms_per_origin": 0.14139603571211842,
+          "parameters": 2259
+        },
+        "M6_gate": {
+          "fit_s": 3.3923591269995086,
+          "ms_per_origin": 0.11234171428701042,
+          "parameters": null
+        },
+        "frozen_dynamic": {
+          "fit_s": 0,
+          "ms_per_origin": 1.3892720505926566,
+          "parameters": null
+        },
+        "M7": {
+          "fit_s": 0,
+          "ms_per_origin": 1.389535282734349,
+          "parameters": null
+        }
+      }
+    },
+    {
+      "fold": 3,
+      "train": 1868,
+      "train_start": "2025-09-30 23:00:00+00:00",
+      "last_training_target": "2025-12-17 21:00:00+00:00",
+      "valid": 336,
+      "start": "2025-12-17 22:00:00+00:00",
+      "end_exclusive": "2025-12-31 22:00:00+00:00",
+      "costs": {
+        "M0": {
+          "fit_s": 0,
+          "ms_per_origin": 0.00034479761877394467,
+          "parameters": null
+        },
+        "M1": {
+          "fit_s": 0,
+          "ms_per_origin": 0.0004240297628365668,
+          "parameters": null
+        },
+        "M2": {
+          "fit_s": 0.01102603400067892,
+          "ms_per_origin": 0.0013748273799830627,
+          "parameters": null
+        },
+        "M3": {
+          "fit_s": 1.4064138429994273,
+          "ms_per_origin": 0.0922123511919554,
+          "parameters": null
+        },
+        "M4": {
+          "fit_s": 3.8260564490001343,
+          "ms_per_origin": 0.09441389583268271,
+          "parameters": 2259
+        },
+        "M5": {
+          "fit_s": 3.7163376299995434,
+          "ms_per_origin": 0.10790458333347142,
+          "parameters": 2259
+        },
+        "M6": {
+          "fit_s": 4.105775588999677,
+          "ms_per_origin": 0.12108148809732354,
+          "parameters": 2259
+        },
+        "M6_direct": {
+          "fit_s": 4.188013152000167,
+          "ms_per_origin": 0.11525164880833386,
+          "parameters": 2259
+        },
+        "M6_gate": {
+          "fit_s": 4.105775588999677,
+          "ms_per_origin": 0.12135147619303444,
+          "parameters": null
+        },
+        "frozen_dynamic": {
+          "fit_s": 0,
+          "ms_per_origin": 1.4208768422625846,
+          "parameters": null
+        },
+        "M7": {
+          "fit_s": 0,
+          "ms_per_origin": 1.4211628124999585,
+          "parameters": null
+        }
+      }
+    }
+  ],
+  "wall_s": 54.38527799199983,
+  "peak_RSS_MiB": 525.7734375
+}
