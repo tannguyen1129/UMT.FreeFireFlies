@@ -6,6 +6,7 @@ set -Eeuo pipefail
 umask 077
 
 source_dir="${GREEN_AQI_V3_DIR:-/home/ubuntu/green-aqi-v3}"
+forecast_dir="${GREEN_AQI_V3_FORECAST_DIR:-/home/ubuntu/green-aqi-v3-forecasts}"
 remote="${GREEN_AQI_RCLONE_REMOTE:?GREEN_AQI_RCLONE_REMOTE is not set}"
 remote_dir="${GREEN_AQI_V3_REMOTE_DIR:-green-aqi-backup/v3-shadow}"
 recipients="${GREEN_AQI_BACKUP_AGE_RECIPIENTS:?refusing to upload without age recipients}"
@@ -19,10 +20,10 @@ name="green_aqi_v3_$(date -u +%Y-%m-%d_%H%M%S)"
 mkdir -- "$work/$name"
 
 step=snapshot
-python3 -I -B - "$source_dir" "$work/$name" <<'PY'
+python3 -I -B - "$source_dir" "$work/$name" "$forecast_dir" <<'PY'
 import pathlib, shutil, sqlite3, sys
 
-src, dst = map(pathlib.Path, sys.argv[1:])
+src, dst, fdir = map(pathlib.Path, sys.argv[1:])
 if not (src / "shadow.sqlite").is_file():
     sys.exit("shadow.sqlite missing")
 for name in ("shadow.sqlite", "first-complete.sqlite"):
@@ -45,6 +46,29 @@ for code in ("phase2a", "phase2b"):
     if (src / code).is_dir():
         shutil.copytree(src / code, dst / code,
                         ignore=shutil.ignore_patterns("__pycache__"))
+# Forecast stores (append-only) and evaluation outputs: the prospective evidence.
+if fdir.is_dir():
+    out = dst / "forecasts"
+    out.mkdir()
+    for path in sorted(fdir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(fdir)
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix == ".sqlite":
+            source = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=60)
+            target = sqlite3.connect(out / rel)
+            source.backup(target)
+            source.close()
+            result = target.execute("PRAGMA integrity_check").fetchone()[0]
+            tables = {r[0] for r in target.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            issues = target.execute("SELECT count(*) FROM issues").fetchone()[0] if "issues" in tables else None
+            target.close()
+            if result != "ok":
+                sys.exit(f"forecasts/{rel}: integrity_check {result}")
+            print(f"forecasts/{rel}: integrity ok, {issues} issues")
+        elif path.suffix in (".json", ".jsonl", ".env"):
+            shutil.copy2(path, out / rel)
 PY
 
 step=archive

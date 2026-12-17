@@ -26,5 +26,11 @@ for f in sorted(d.glob("*.sqlite")):
     r = c.execute("SELECT count(*) FROM runs").fetchone()[0]
     print(f"{f.name}: integrity={ok} events={n} icon_runs={r}")
     assert ok == "ok"
+for f in sorted(d.glob("forecasts/**/*.sqlite")):
+    c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+    ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+    n = c.execute("SELECT count(*) FROM issues").fetchone()[0]
+    print(f"{f.relative_to(d)}: integrity={ok} issues={n}")
+    assert ok == "ok"
 PY
 echo "Restore drill passed: $latest"
