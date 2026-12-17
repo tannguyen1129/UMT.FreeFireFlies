@@ -43,9 +43,13 @@ sudo /opt/green-aqi-v3-backup/restore-drill-v3.sh
 
 ## Forecaster V3 chạy thử
 
-Từ 17/12/2026, green-aqi-v3-forecast.timer chạy phút 07 mỗi giờ. Dịch vụ dùng image green-aqi-v3-forecaster:bbfd907, kèm hai mô hình V2 làm đối chứng phụ với `--network none --read-only`, mount /home/ubuntu/green-aqi-v3 chỉ đọc và ghi vào /home/ubuntu/green-aqi-v3-forecasts/dryrun-20261217b.sqlite (kho dryrun-20261217.sqlite của image 61ab089 giữ làm hồ sơ). Tên image và kho nằm trong forecaster.env cùng thư mục. Đây là chạy thử ngoài cửa sổ chính thức. Không phát dự báo ra ngoài và không động tới container V2. Mã build ở ~/v3-forecaster-build-bbfd907, trọng số V2 chép từ /opt/green-aqi/src/UMT.FreeFireFlies/experiments. Kiểm tra đầu cuối bằng deployment/dryrun-e2e.sh. Dừng bằng sudo systemctl disable --now green-aqi-v3-forecast.timer.
+Từ 17/12/2026, green-aqi-v3-forecast.timer chạy phút 07 và thử lại phút 13 mỗi giờ, hạn phát origin + 15 phút. Dịch vụ dùng image green-aqi-v3-forecaster:0018483, kèm hai mô hình V2 làm đối chứng phụ với `--network none --read-only`, mount /home/ubuntu/green-aqi-v3 chỉ đọc và ghi vào /home/ubuntu/green-aqi-v3-forecasts/dryrun-20261217c.sqlite (kho 20261217 và 20261217b của image cũ giữ làm hồ sơ). Tên image và kho nằm trong forecaster.env cùng thư mục. Đây là chạy thử ngoài cửa sổ chính thức. Không phát dự báo ra ngoài và không động tới container V2. Mã build ở ~/v3-forecaster-build-0018483, trọng số V2 chép từ /opt/green-aqi/src/UMT.FreeFireFlies/experiments. Kiểm tra đầu cuối bằng deployment/dryrun-e2e.sh. Dừng bằng sudo systemctl disable --now green-aqi-v3-forecast.timer.
 
 ```bash
 systemctl list-timers green-aqi-v3-forecast.timer --no-pager
 sudo journalctl -u green-aqi-v3-forecast.service -n 5 --no-pager -o cat
 ```
+
+## Cảnh báo dung lượng
+
+green-aqi-v3-diskcheck.timer chạy phút 45 mỗi giờ, script ở /opt/green-aqi-v3-backup/diskcheck-v3.sh. Unit thất bại khi / dùng từ 90% hoặc còn dưới 8 GiB, và gọi green-aqi-unit-failure@ như backup gốc. Ngày 17/12 lúc 08:05 UTC: dùng 85%, còn 15 GiB. Docker chiếm phần lớn với 12,5 GB image và 7,6 GB build cache có thể thu hồi, phần lớn thuộc dự án khác trên VM2.

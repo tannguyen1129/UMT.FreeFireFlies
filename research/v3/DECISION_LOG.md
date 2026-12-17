@@ -24,3 +24,5 @@ Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân bi�
 17/12/2026 · Phase 5: phục vụ V3 bằng loader tối giản trong container cô lập mạng, kiểm chứng trùng từng bit với bundle.Candidate. Persistence và nhãn lấy từ tệp nhãn đóng băng. Dự báo V3 thiếu hoặc trễ được tính bằng Persistence. Bật timer chạy thử trên VM2. Chưa quyết định cách xử lý hai mô hình đối chứng V2.
 
 17/12/2026 · Chọn phương án A cho đối chứng V2: chạy trọng số V2 đóng băng qua bộ chuyển đổi trên bản ghi V3, cùng cutoff, không có cổng quyết định. Không sửa container V2 vì cửa sổ ghi cứng trong mã đã đăng ký.
+
+17/12/2026 · Theo phản biện: rút hạn phát hành xuống origin + 15 phút, G2 lấy khoảng gộp làm kiểm định chính, G4 là cổng có điều kiện với ba trạng thái và không tính NOT_EVALUABLE là PASS, đổi tên đối chứng V2-ICON. Giữ V3-B1-M3, ICON và G3 1%. Bản đăng ký draft-4.

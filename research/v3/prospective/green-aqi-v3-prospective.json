@@ -63,10 +63,10 @@
       "adaptive/selector.py": "7327cae937d0e71e7ffc835a37d7eb7b9da200eaf7afc8a671bd9218a0415a3a",
       "pipeline/features.py": "d4bcb53334476fcb715e681aa9e19e4448cc8986badbf4f5f5c32d3bbc9de68e",
       "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5",
-      "serving/forecaster.py": "8ffb95d171f40418e1f76f55a0c569c9a2d4c19ea9887b3f9729ef19db7a5c2e"
+      "serving/forecaster.py": "8e7c0029a9bac8dd33a415e81dd18f0f75b0d3024b575c0a4693fbba748d959b"
     },
     "code_commit": null,
-    "artifact_set_sha256": "3e62d6bf4ec7d38d37467ab347a828f98c3d98a4a9d390f7c5b804d4a3b8b166"
+    "artifact_set_sha256": "e821cbd0ff7651635e227c7fd4825b05209f34a221cb696480160659729046b3"
   },
   "comparators": {
     "primary_baseline": "Persistence (M0)",
@@ -163,7 +163,8 @@
   "retention": {
     "store": "append-only SQLite on VM2 plus daily age-encrypted copy to Cloudflare R2 (green-aqi-v3-backup.timer)",
     "keep": "at least until publication of Paper 1 and two years after",
-    "r2_lifecycle": "to be confirmed for prefix green-aqi-backup/v3-shadow before lock"
+    "r2_lifecycle": "to be confirmed for prefix green-aqi-backup/v3-shadow before lock",
+    "disk_headroom": "hourly green-aqi-v3-diskcheck alerts through green-aqi-unit-failure@ at >= 90% used or < 8 GiB free; measured growth about 10 MB/day shadow and 10 MB/day PostgreSQL, about 1-1.5 GB to 2027-02-04 plus one image build"
   },
   "development_evidence": {
     "F_gain_pct": 1.0068,
@@ -201,17 +202,18 @@
       "V2-ICON-Dynamic-STGNN",
       "V2-ICON-Safe-Selector"
     ],
-    "evaluator_sha256": "b2fe9b52af281cc2c7976c3f087f25e1cbd6ed3308656a63fc4a86e4f0f9fedb",
+    "evaluator_sha256": "76c2abd03af15e0b6377ad164b4677281bf01e7977385423bb9f929f5e9d3030",
     "targets_sha256": "9406880bce1b3b55e1a6ad636bf2539cdc37e8a9a6b380923e1d358344cc0f7b",
-    "dockerfile_sha256": "8a075fd484e3f1311f35e5889c2f14d06393ff27d3aff27ff2382691889766fe",
+    "dockerfile_sha256": "cb84b246bbcbfbd0308458d79c4e5eafce367104705389662fb34f6eac6403ec",
     "requirements_sha256": "000deb782d2b2f3b0b82ddd7be29713723fecee83ef83e32c3a66ddea420975f",
     "golden_sha256": "d0111686ff60896d27775f2402eaff037ad9b792cc514f7fe638f50539c94d25",
-    "dry_run_image_id": "sha256:53ee91a7230dde4e06c631f9484f98b5e07c673e4feadf0c5a3229dfe1ae0455",
+    "dry_run_image_id": "sha256:aca93ec16ec57a16f35b5f00d176f17cff25e9d31ce0be9e1f176c8720976cd3",
     "image_note": "base image pinned by digest; apt and transitive pip packages are resolved at build time, so the official image id recorded at lock is the binding artifact and is not rebuilt during the window",
     "requirements_comparators_sha256": "6da7b36307f2cd4f3ddf58b282ba89fd2b18ee26c93895c4804e95d7b9dacf2f",
-    "comparators_sha256": "ff89641545183b0ba8da9c132a889c105ed1f5bd0865ef52f34056bae56865fa",
-    "comparator_set_sha256": "0fac2a56bca5ee20d9aa8234170ed052f8b41beaa3066beeab6dcc82ab4a1c00",
-    "base_image": "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    "comparators_sha256": "c86cf97014f4ff2045d4cd2ead217d90b5e338591dd2b9493149b8e2618214d3",
+    "comparator_set_sha256": "6b8f42bc4f3d1195a09cba995a145636a6579b7db6cb048e425686ee128153f1",
+    "base_image": "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+    "timer_sha256": "6772276aa894c1f83fbb579361730f083d49bd6164d575578a1f86248ca07b00"
   },
   "changes_from_draft_3": [
     "forecast deadline origin + 15 min (was 50), attempts at minute 07 and 13",
