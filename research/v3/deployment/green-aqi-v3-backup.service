@@ -1,0 +1,19 @@
+[Unit]
+Description=Green-AQI V3 shadow store encrypted backup to Cloudflare R2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/green-aqi/backup.env
+ExecStart=/opt/green-aqi-v3-backup/backup-v3.sh
+TimeoutStartSec=20min
+UMask=0077
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+CPUQuota=50%
+MemoryMax=256M

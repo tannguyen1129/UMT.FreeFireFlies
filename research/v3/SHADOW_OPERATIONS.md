@@ -23,8 +23,20 @@ cat ~/green-aqi-v3/readiness.json
 journalctl -u green-aqi-v3-shadow.service -n 10 --no-pager
 ```
 
-Service dùng tài khoản ubuntu hiện có với quyền Docker. Không lưu API key. Giới hạn 256 MiB, 50% CPU, thời gian chạy 110 giây, ngừng ghi khi dung lượng trống dưới 5 GiB. Không tự xóa bản ghi. Khi cần dừng theo quyết định vận hành, chỉ dừng timer V3 bằng sudo systemctl disable --now green-aqi-v3-shadow.timer và để lượt đang chạy hoàn tất. Không dừng collector gốc. Bản sao tự động cùng ổ, chưa có sao lưu ngoài máy cho V3.
+Service dùng tài khoản ubuntu hiện có với quyền Docker. Không lưu API key. Giới hạn 256 MiB, 50% CPU, thời gian chạy 110 giây, ngừng ghi khi dung lượng trống dưới 5 GiB. Không tự xóa bản ghi. Khi cần dừng theo quyết định vận hành, chỉ dừng timer V3 bằng sudo systemctl disable --now green-aqi-v3-shadow.timer và để lượt đang chạy hoàn tất. Không dừng collector gốc. Bản sao tự động cùng ổ. Sao lưu ngoài máy ở mục dưới.
 
 ## Diễn tập khôi phục
 
 Hai SHA-256 của backup 16/12 lúc 02:02:15 UTC khớp. Lần đầu vướng dependency PostGIS trong database mặc định. Đã dùng database mới từ template0 trong container tạm, không thay extension production. Kết quả PostgreSQL có 25 điểm, 501.596 hàng AQ, 489.648 hàng thời tiết. MongoDB phục hồi 52 tài liệu và không lỗi. Container bị cô lập mạng, không mount volume production và đã tự hủy. Xem deployment/restore-drill.sh. Đây là kiểm tra khả năng phục hồi, chưa đo RTO hoặc đối chiếu từng hàng với DB đang ghi.
+
+## Sao lưu V3 ra Cloudflare R2
+
+Từ 17/12/2026, green-aqi-v3-backup.timer chạy lúc 18:27 UTC hằng ngày, sau lượt dự kiến tạo first-complete.sqlite và tránh các lượt shadow phút x2. Script deployment/backup-v3.sh chạy bằng root, dùng chung remote r2 và khóa công khai age trong /etc/green-aqi/backup.env của backup gốc. Script chỉ đọc thư mục V3: chụp shadow.sqlite và first-complete.sqlite bằng SQLite backup API, kiểm tra integrity_check, kèm readiness.json, mã phase2a/phase2b và SHA256SUMS. Gói được mã hóa age trước khi tải lên green-aqi-backup/v3-shadow/, sau đó tải về lại để so SHA-256. Không tải bản không mã hóa và không xóa bản cũ trên R2. Chưa kiểm tra lifecycle của tiền tố này.
+
+Lượt đầu lúc 06:51 UTC ngày 17/12 tải 1,17 MB, 3.900 sự kiện. Diễn tập bằng deployment/restore-drill-v3.sh: tải bản mới nhất từ R2, khớp hash, giải mã bằng /root/green-aqi-backup-age.key, khớp SHA256SUMS, integrity_check ok, 3.900 sự kiện và 3 bản chạy ICON. Khóa giải mã chỉ nằm trên VM2. Cần giữ thêm một bản ngoài máy theo ghi chú trong backup.env.
+
+```bash
+systemctl list-timers green-aqi-v3-backup.timer --no-pager
+sudo journalctl -u green-aqi-v3-backup.service -n 10 --no-pager
+sudo /opt/green-aqi-v3-backup/restore-drill-v3.sh
+```

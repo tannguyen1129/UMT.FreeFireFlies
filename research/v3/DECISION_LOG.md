@@ -16,3 +16,7 @@ Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân bi�
 17/12/2026 · Phase 3 giữ Persistence làm đối chứng và mặc định. Xem benchmark/MODEL_SELECTION_REPORT.md.
 
 17/12/2026 · Hướng Data-Vintage-Aware Adaptive Residual Forecasting. Áp dụng kế hoạch f0fe9ca, ưu tiên B1-M3 trong bốn phương án đạt sàng lọc. Chọn đúng một cấu hình phát triển. Không chọn lại theo kết quả xác nhận tương lai. Không suy diễn hiệu quả của cấu hình refit từ điểm OOF.
+
+17/12/2026 · P4-02 đạt. Gió ICON khi vận hành lệch xa gió OpenWeather lúc huấn luyện nhưng B1-M3 gần như không đổi. Giữ ICON làm nguồn thời tiết vận hành, không học lại M3. Xem p402/P4_02_REPORT.md.
+
+17/12/2026 · Soạn bản nháp đăng ký prospective/green-aqi-v3-prospective.json, chưa khóa. Giữ ngưỡng G3 1% đã đặt ở Phase 4 dù xác suất ước lượng điểm vượt ngưỡng chỉ khoảng 52%. Ghi trước quy tắc khi không đủ cặp nồng độ cao. Bật backup V3 mã hóa ra R2.

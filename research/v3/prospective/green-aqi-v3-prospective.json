@@ -1,0 +1,129 @@
+{
+  "protocol": "green-aqi-v3-prospective",
+  "version": "draft-1",
+  "drafted": "2026-12-17",
+  "protocol_locked": false,
+  "lock_prerequisites": [
+    "VM2 shadow window_verified=true on a real 24-hour window",
+    "Phase 5 verification checklist in PROTOCOL_DRAFT.md completed and reported in PROTOCOL_VERIFICATION_REPORT.md",
+    "Forecast-origin window confirmed by the investigator",
+    "code_commit filled with the commit that contains the serving code and this file",
+    "OpenTimestamps proof of green-aqi-v3-prospective-lock.json created before the first origin"
+  ],
+  "window": {
+    "first_origin": "2027-01-05T00:00:00Z",
+    "end_exclusive": "2027-02-04T00:00:00Z",
+    "origins": 720,
+    "last_target": "2027-02-04T02:00:00Z",
+    "evaluation_opening_earliest": "2027-02-04T03:00:00Z",
+    "status": "proposed by master plan section 12, to be confirmed before lock",
+    "extension_allowed": false
+  },
+  "locations": {
+    "points": 25,
+    "grid_file": "research-grid.json",
+    "grid_hash_sha256": "4c69149510e27d247dd0483c7b5b50aeb627972358c891a691df0acd6e8e0687"
+  },
+  "horizons": {"issued": [1, 2, 3], "primary": [2, 3]},
+  "information_cutoff": {
+    "rule": "cutoff = origin; every input selected by pipeline.features.asof with fetched_at, ingested_at and source_issued_at <= origin",
+    "builder": "pipeline.features.build(aq_source='openweathermap', weather_source='open-meteo')",
+    "weather_source_note": "Wind at origin is ICON Global (Open-Meteo Single Runs), lead 5-11 h observed on VM2. Training used OpenWeather observed wind; impact measured in p402/P4_02_REPORT.md.",
+    "forecast_commit_deadline": "origin + 50 minutes, append-only, first committed record per key is final"
+  },
+  "target": {
+    "variable": "pm2_5 (µg/m³) from OpenWeather Air Pollution as collected on VM2",
+    "definition": "value returned by pipeline.features.asof(aq) for the target slot with cutoff = target slot: latest observation with source_observed_at in [slot - 45 min, slot], fetched and ingested <= slot, empty quality_flags",
+    "freeze": "target table exported and hashed at evaluation opening; later revisions are not used for the primary analysis",
+    "note": "OpenWeather is a modelled estimate, not an independent station measurement"
+  },
+  "official_model": {
+    "id": "V3-B1-M3",
+    "rule": "forecast = P + alpha_h * (M3_h - P); alpha = [0.00, 0.20, 0.15]; 1h is persistence",
+    "fallback": "persistence per point when the M3 channel is invalid; no forecast when current PM is missing",
+    "retraining_during_window": false,
+    "artifacts_sha256": {
+      "adaptive/results/candidate.json": "6758b7baaf600ac80e40d42689c645ee13deb87c6ebedf87ab9f810fb1bf1cd2",
+      "adaptive/results/weights.json": "a59320f1c2aeab698dfb096a690d59fd70698ae3c7d714613a8180942e8abbdb",
+      "adaptive/results/m3_h2.txt": "ce1f05899acf2a70b6d8f80f525c9aab034950617ab6f046e5a9afec78241efb",
+      "adaptive/results/m3_h3.txt": "e03d777eb4ce61a192f0ef419f364cff98185f9251fbbd5ccd8cdd1a8ef6474b",
+      "adaptive/results/bundle.json": "46c7b5b85d9295cefa4ae386a3b11e6f391316711d462a21de7e27614628eb5a",
+      "adaptive/bundle.py": "e345d3042aa01d71ecaf4f522e1c643c50c7b18b13966b44b10e7458ff75a119",
+      "adaptive/selector.py": "7327cae937d0e71e7ffc835a37d7eb7b9da200eaf7afc8a671bd9218a0415a3a",
+      "pipeline/features.py": "d4bcb53334476fcb715e681aa9e19e4448cc8986badbf4f5f5c32d3bbc9de68e",
+      "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5"
+    },
+    "code_commit": null
+  },
+  "comparators": {
+    "primary_baseline": "Persistence (M0)",
+    "required": [
+      {"id": "Persistence", "role": "primary baseline"},
+      {"id": "M3-raw", "role": "best benchmark baseline, same trees with alpha = 1 at 2h and 3h"},
+      {"id": "Frozen Dynamic STGNN", "role": "required by master plan", "status": "operational compatibility to be confirmed in Phase 5"},
+      {"id": "Safe Selector V2", "role": "required where operationally compatible", "status": "to be confirmed in Phase 5"}
+    ],
+    "exploratory": [{"id": "V3-B2-M3", "role": "context-aware variant, logged only, no decision"}]
+  },
+  "primary_metric": "MAE pooled over h = 2 and 3, all points and origins, equal weight",
+  "hypothesis": "H1: MAE(V3-B1-M3) - MAE(Persistence) < 0 on the primary metric",
+  "bootstrap": {
+    "statistic": "mean over origins of d_t, d_t = mean over points and h in {2,3} of |V3 - y| - |P - y|",
+    "method": "paired circular block bootstrap over origin hours",
+    "block_hours": 24,
+    "resamples": 10000,
+    "seed": 20270105,
+    "interval": "two-sided 95% percentile",
+    "per_horizon": "same procedure with h fixed",
+    "sensitivity": "48-hour blocks, reported as exploratory"
+  },
+  "gates": {
+    "G1": "Observed MAE of V3 below Persistence at 2h and at 3h separately",
+    "G2": "Upper bound of the 95% bootstrap interval of DeltaMAE below 0 at 2h and at 3h",
+    "G3": "Relative MAE reduction on the primary metric >= 1.0%",
+    "G4": {
+      "rule": "On point-origin pairs with Persistence >= 35 µg/m³, MAE of V3 at 2-3h not above Persistence",
+      "evaluable_if": "at least 100 such pairs spread over at least 12 distinct origins",
+      "if_not_evaluable": "G4 reported as not evaluable; the overall result is labelled 'pass, elevated-origin performance untested' and no claim about elevated episodes is made",
+      "exploratory": "same comparison at >= 25 µg/m³ and per pollution episode, descriptive only"
+    },
+    "G5": "Every issued V3 1h forecast equals persistence exactly",
+    "G6": "Every forecast committed before the deadline with verifiable provenance; artifact hashes identical at start, daily and end; zero rewritten records",
+    "G7": "V3 issued for >= 95% of the 18,000 point-origins; >= 90% of issued 2-3h forecasts use the model path rather than fallback; no gap longer than 24 consecutive hours",
+    "overall": "Success only if G1-G7 all pass, with the G4 rule above; every gate is reported separately"
+  },
+  "missing_data": {
+    "primary": "Keys without a frozen target or without persistence are excluded for every method. A missing or late V3 forecast is scored as persistence (conservative, intention to forecast).",
+    "sensitivity": "complete-case analysis on keys where every method issued on time",
+    "no_imputation_of_inputs": true
+  },
+  "failure_policy": {
+    "outage": "No backfill. Late forecasts are excluded and count as missing.",
+    "invalidation": "The window is invalidated if more than 72 origins (10%) are missing for V3, or any artifact, code or threshold changes during the window",
+    "restart": "An invalidated window restarts only under a new registration with a new window; no extension of the current one"
+  },
+  "restart_policy": "Service restarts are allowed with identical artifacts. Re-issuing an origin must reproduce the committed forecast byte for byte; the first committed record stays authoritative.",
+  "exploratory_analyses": [
+    "per-horizon and per-point MAE",
+    "weekly differentials",
+    "48-hour block bootstrap",
+    "ICON versus OpenWeather wind drift at origin",
+    "V3-B2-M3",
+    "elevated threshold 25 µg/m³",
+    "first-release versus revised targets"
+  ],
+  "retention": {
+    "store": "append-only SQLite on VM2 plus daily age-encrypted copy to Cloudflare R2 (green-aqi-v3-backup.timer)",
+    "keep": "at least until publication of Paper 1 and two years after",
+    "r2_lifecycle": "to be confirmed for prefix green-aqi-backup/v3-shadow before lock"
+  },
+  "development_evidence": {
+    "F_gain_pct": 1.0068,
+    "F_gain_pct_icon_wind": [1.0028, 1.0016],
+    "F_delta_ci95_block24": [-0.0355, -0.0124],
+    "mde_720h_pct_of_persistence_F": 0.49,
+    "probability_point_gain_ge_1pct_if_F_effect_true": 0.52,
+    "mde_720h_pct_of_persistence_R": 4.53,
+    "sources": ["adaptive/FINAL_MODEL_SELECTION_REPORT.md", "p402/results/replay.json", "p402/results/mde.json"]
+  }
+}

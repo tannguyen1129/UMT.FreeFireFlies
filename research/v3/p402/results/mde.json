@@ -1,0 +1,28 @@
+{
+  "F": {
+    "hours": 336,
+    "persistence_mae_23": 2.3436166666666667,
+    "observed_delta": -0.023596515895341605,
+    "observed_gain_pct": 1.0068419563214237,
+    "lag1_autocorr": 0.6366815161871281,
+    "se_720h": 0.004115828083752189,
+    "mde_abs_80pct": 0.011530842222018878,
+    "mde_pct_of_persistence": 0.49201059140867226,
+    "p_point_gain_ge_1pct_if_effect_true": 0.5155385275705906,
+    "elevated_pairs": 265,
+    "elevated_origins": 32
+  },
+  "R": {
+    "hours": 840,
+    "persistence_mae_23": 4.537214523809523,
+    "observed_delta": -0.2253063327480503,
+    "observed_gain_pct": 4.965741239823045,
+    "lag1_autocorr": 0.7231656408177581,
+    "se_720h": 0.07343965277798876,
+    "mde_abs_80pct": 0.20574742962802167,
+    "mde_pct_of_persistence": 4.5346639121500605,
+    "p_point_gain_ge_1pct_if_effect_true": 0.9928590901854057,
+    "elevated_pairs": 5300,
+    "elevated_origins": 292
+  }
+}
