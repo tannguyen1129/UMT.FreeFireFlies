@@ -259,18 +259,35 @@ def main(argv=None):
     ap.add_argument("--results", default=str(ROOT / "adaptive/results"))
     ap.add_argument("--first", help="verify: first origin")
     ap.add_argument("--last", help="verify: last origin")
+    ap.add_argument("--v2-models", help="model root with the frozen V2 artifacts; enables secondary comparators")
     a = ap.parse_args(argv)
     grid = json.loads(Path(a.grid).read_text())
     model = Model(a.results)
     shadow = open_shadow(a.shadow)
     store = open_store(a.store)
     now = now_utc()
+    comps = None
+    if a.v2_models:
+        import comparators
+
+        comparators.open_tables(store)
     if a.command == "run":
         origin = now.replace(minute=0, second=0, microsecond=0)
         out = issue(shadow, store, grid, model, origin, now)
         out["artifact_hash"] = model.hash
         print(json.dumps(out))
-        return 0
+        if not a.v2_models:
+            return 0
+        try:  # the official forecast is already committed; comparators never block it
+            comps = comparators.V2Comparators(a.v2_models)
+            extra = comparators.issue(shadow, store, grid, comps, origin, now, DEADLINE, now_utc)
+            print(json.dumps({**extra, "comparator_hash": comps.hash}))
+            return 0
+        except Exception as error:
+            print(json.dumps({"origin": out["origin"], "comparators": "error", "detail": f"{type(error).__name__}: {error}"}))
+            return 3
+    if a.v2_models:
+        comps = comparators.V2Comparators(a.v2_models)
     bad = 0
     for origin in hours(a.first, a.last):
         key = stamp(origin)
@@ -282,6 +299,12 @@ def main(argv=None):
         except Conflict as error:
             bad += 1
             print(json.dumps({"origin": key, "result": "CONFLICT", "detail": str(error)}))
+        if comps and store.execute("SELECT 1 FROM comparator_issues WHERE origin=?", (key,)).fetchone():
+            try:
+                print(json.dumps(comparators.issue(shadow, store, grid, comps, origin, now, DEADLINE, now_utc)))
+            except comparators.ComparatorConflict as error:
+                bad += 1
+                print(json.dumps({"origin": key, "comparators": "CONFLICT", "detail": str(error)}))
     return 1 if bad else 0
 
 

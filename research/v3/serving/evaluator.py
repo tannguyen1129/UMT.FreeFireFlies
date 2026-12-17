@@ -52,8 +52,49 @@ def read_store(path):
         (r[0], r[1], r[2], r[3]): (r[4], r[6]) for r in db.execute("SELECT * FROM forecasts")
     }
     triggers = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+    secondary = {}
+    for model in ("M3-raw",):
+        secondary[model] = {(o, g, h): v for (o, g, h, m), (v, _) in forecasts.items() if m == model}
+    secondary_issues = {"M3-raw": {o: i["issued_at"] for o, i in issues.items()}}
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "comparator_forecasts" in tables:
+        times = {r[0]: r[1] for r in db.execute("SELECT origin, issued_at FROM comparator_issues")}
+        for o, g, h, m, v, _ in db.execute("SELECT * FROM comparator_forecasts"):
+            secondary.setdefault(m, {})[(o, g, h)] = v
+            secondary_issues[m] = times
     db.close()
-    return issues, forecasts, triggers
+    return issues, forecasts, triggers, (secondary, secondary_issues)
+
+
+def exploratory(secondary, T, origins, points):
+    """Complete-case comparison with persistence on keys each secondary model issued on time."""
+    rows, times = secondary
+    out = {}
+    for model, values in rows.items():
+        stats = {}
+        for hs in ((1,), (2,), (3,), (2, 3)):
+            a = b = 0.0
+            n = 0
+            for o in origins:
+                ko = stamp(o)
+                at = times[model].get(ko)
+                if at is None or utc(at) - o > DEADLINE:
+                    continue
+                for g in points:
+                    p = T.get((ko, g))
+                    for h in hs:
+                        y = T.get((stamp(o + h * H), g))
+                        v = values.get((ko, g, h))
+                        if p is None or y is None or v is None:
+                            continue
+                        a += abs(v - y)
+                        b += abs(p - y)
+                        n += 1
+            stats["h" + "".join(map(str, hs))] = (
+                {"n": n, "mae": a / n, "mae_persistence_same_keys": b / n} if n else {"n": 0}
+            )
+        out[model] = stats
+    return out
 
 
 def longest_gap(flags):
@@ -66,7 +107,7 @@ def longest_gap(flags):
 
 def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
     first, end = utc(first), utc(end)
-    issues, forecasts, triggers = read_store(store)
+    issues, forecasts, triggers, secondary = read_store(store)
     if targets["first_origin"] != stamp(first) or targets["end_exclusive"] != stamp(end):
         raise ValueError("target file covers a different window")
     if targets["grid_hash"] != sha(canonical(grid).encode()):
@@ -196,6 +237,7 @@ def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
         "overall": overall,
         "sensitivity_complete_case": dict(zip(("mae_v3", "mae_persistence"), mae(cc), strict=True)) if cc.any() else None,
         "exploratory_block48": block_bootstrap(series(primary), block=48),
+        "exploratory_secondary_models": exploratory(secondary, T, origins, points),
         "settings": {
             "block": BLOCK, "draws": DRAWS, "seed": SEED, "g3_pct": G3_PCT,
             "elevated": ELEVATED, "min_pairs": MIN_PAIRS, "min_origins": MIN_ORIGINS,

@@ -7,10 +7,11 @@ After=docker.service
 Type=oneshot
 User=ubuntu
 EnvironmentFile=/home/ubuntu/green-aqi-v3-forecasts/forecaster.env
+# Exit 3 = official forecast committed, secondary comparators failed (unit shows failed).
 ExecStart=/usr/bin/docker run --rm --network none --read-only --tmpfs /tmp \
   --user 1000:1000 --memory 512m --cpus 0.5 \
   -v /home/ubuntu/green-aqi-v3:/shadow:ro \
   -v /home/ubuntu/green-aqi-v3-forecasts:/store \
   ${FORECASTER_IMAGE} run --shadow /shadow/shadow.sqlite --store /store/${FORECAST_STORE} \
-  --grid serving/research-grid.json
+  --grid serving/research-grid.json --v2-models /app/experiments
 TimeoutStartSec=300

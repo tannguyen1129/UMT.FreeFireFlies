@@ -16,7 +16,7 @@ run() {
 tag="$(date -u +%Y%m%dT%H%M%S)"
 last="$(date -u -d "$end - 1 hour" +%Y-%m-%dT%H:%M:%SZ)"
 run serving/forecaster.py verify --shadow /shadow/shadow.sqlite --store "/store/$FORECAST_STORE" \
-    --grid serving/research-grid.json --first "$first" --last "$last" > "$dir/e2e-verify-$tag.jsonl" || true
+    --grid serving/research-grid.json --v2-models /app/experiments --first "$first" --last "$last" > "$dir/e2e-verify-$tag.jsonl" || true
 conflicts="$(grep -c CONFLICT "$dir/e2e-verify-$tag.jsonl" || true)"
 run serving/targets.py --shadow /shadow/shadow.sqlite --grid serving/research-grid.json \
     --first "$first" --end "$end" --out "/store/e2e-targets-$tag.json"

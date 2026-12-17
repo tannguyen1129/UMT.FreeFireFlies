@@ -1,0 +1,2 @@
+torch==2.5.1+cpu
+pyarrow==18.1.0

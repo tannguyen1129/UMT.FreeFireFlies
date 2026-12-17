@@ -1,15 +1,23 @@
-# V3 forecaster runtime. Build context: research/v3. Runs with --network none.
+# V3 forecaster runtime. Build context: repository root with the frozen V2 model
+# directories placed under experiments/ (they are not in Git). Runs with --network none.
 FROM python:3.12-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libgomp1 \
  && rm -rf /var/lib/apt/lists/*
-COPY serving/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+COPY research/v3/serving/requirements.txt research/v3/serving/requirements-comparators.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
+ && pip install --no-cache-dir -r /tmp/requirements-comparators.txt --extra-index-url https://download.pytorch.org/whl/cpu \
+ && rm /tmp/requirements*.txt
 WORKDIR /app/research/v3
-COPY pipeline/__init__.py pipeline/events.py pipeline/features.py pipeline/
-COPY adaptive/selector.py adaptive/
-COPY adaptive/results/bundle.json adaptive/results/candidate.json adaptive/results/weights.json adaptive/results/m3_h2.txt adaptive/results/m3_h3.txt adaptive/results/
-COPY serving/forecaster.py serving/targets.py serving/evaluator.py serving/test_serving.py serving/golden.json.gz serving/research-grid.json serving/
+COPY research/v3/pipeline/__init__.py research/v3/pipeline/events.py research/v3/pipeline/features.py pipeline/
+COPY research/v3/adaptive/selector.py adaptive/
+COPY research/v3/adaptive/results/bundle.json research/v3/adaptive/results/candidate.json research/v3/adaptive/results/weights.json research/v3/adaptive/results/m3_h2.txt research/v3/adaptive/results/m3_h3.txt adaptive/results/
+COPY research/ml/prospective_forecast.py research/ml/run_static_stgnn.py research/ml/run_dynamic_stgnn.py research/ml/run_persistence.py /app/research/ml/
+COPY experiments/safe-selector-v1 /app/experiments/safe-selector-v1
+COPY experiments/m5.3-rolling-h1-f7-residual-dynamic-stgnn /app/experiments/m5.3-rolling-h1-f7-residual-dynamic-stgnn
+COPY experiments/m5.3-rolling-h2-f7-residual-dynamic-stgnn /app/experiments/m5.3-rolling-h2-f7-residual-dynamic-stgnn
+COPY experiments/m5.3-rolling-h3-f7-residual-dynamic-stgnn /app/experiments/m5.3-rolling-h3-f7-residual-dynamic-stgnn
+COPY research/v3/serving/forecaster.py research/v3/serving/comparators.py research/v3/serving/targets.py research/v3/serving/evaluator.py research/v3/serving/test_serving.py research/v3/serving/test_comparators.py research/v3/serving/golden.json.gz research/v3/serving/research-grid.json serving/
 ENV PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1
 USER 1000:1000
 ENTRYPOINT ["python", "-B", "serving/forecaster.py"]
