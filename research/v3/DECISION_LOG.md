@@ -22,3 +22,5 @@ Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân bi�
 17/12/2026 · Soạn bản nháp đăng ký prospective/green-aqi-v3-prospective.json, chưa khóa. Giữ ngưỡng G3 1% đã đặt ở Phase 4 dù xác suất ước lượng điểm vượt ngưỡng chỉ khoảng 52%. Ghi trước quy tắc khi không đủ cặp nồng độ cao. Bật backup V3 mã hóa ra R2.
 
 17/12/2026 · Phase 5: phục vụ V3 bằng loader tối giản trong container cô lập mạng, kiểm chứng trùng từng bit với bundle.Candidate. Persistence và nhãn lấy từ tệp nhãn đóng băng. Dự báo V3 thiếu hoặc trễ được tính bằng Persistence. Bật timer chạy thử trên VM2. Chưa quyết định cách xử lý hai mô hình đối chứng V2.
+
+17/12/2026 · Chọn phương án A cho đối chứng V2: chạy trọng số V2 đóng băng qua bộ chuyển đổi trên bản ghi V3, cùng cutoff, không có cổng quyết định. Không sửa container V2 vì cửa sổ ghi cứng trong mã đã đăng ký.

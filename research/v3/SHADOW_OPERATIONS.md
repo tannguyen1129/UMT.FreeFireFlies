@@ -43,7 +43,7 @@ sudo /opt/green-aqi-v3-backup/restore-drill-v3.sh
 
 ## Forecaster V3 chạy thử
 
-Từ 17/12/2026, green-aqi-v3-forecast.timer chạy phút 07 mỗi giờ. Dịch vụ dùng image green-aqi-v3-forecaster:61ab089 với `--network none --read-only`, mount /home/ubuntu/green-aqi-v3 chỉ đọc và ghi vào /home/ubuntu/green-aqi-v3-forecasts/dryrun-20261217.sqlite. Tên image và kho nằm trong forecaster.env cùng thư mục. Đây là chạy thử ngoài cửa sổ chính thức. Không phát dự báo ra ngoài và không động tới container V2. Mã build còn ở ~/v3-forecaster-build. Kiểm tra đầu cuối bằng deployment/dryrun-e2e.sh. Dừng bằng sudo systemctl disable --now green-aqi-v3-forecast.timer.
+Từ 17/12/2026, green-aqi-v3-forecast.timer chạy phút 07 mỗi giờ. Dịch vụ dùng image green-aqi-v3-forecaster:bbfd907, kèm hai mô hình V2 làm đối chứng phụ với `--network none --read-only`, mount /home/ubuntu/green-aqi-v3 chỉ đọc và ghi vào /home/ubuntu/green-aqi-v3-forecasts/dryrun-20261217b.sqlite (kho dryrun-20261217.sqlite của image 61ab089 giữ làm hồ sơ). Tên image và kho nằm trong forecaster.env cùng thư mục. Đây là chạy thử ngoài cửa sổ chính thức. Không phát dự báo ra ngoài và không động tới container V2. Mã build ở ~/v3-forecaster-build-bbfd907, trọng số V2 chép từ /opt/green-aqi/src/UMT.FreeFireFlies/experiments. Kiểm tra đầu cuối bằng deployment/dryrun-e2e.sh. Dừng bằng sudo systemctl disable --now green-aqi-v3-forecast.timer.
 
 ```bash
 systemctl list-timers green-aqi-v3-forecast.timer --no-pager

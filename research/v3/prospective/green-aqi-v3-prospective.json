@@ -1,6 +1,6 @@
 {
   "protocol": "green-aqi-v3-prospective",
-  "version": "draft-2",
+  "version": "draft-3",
   "drafted": "2026-12-17",
   "protocol_locked": false,
   "lock_prerequisites": [
@@ -62,10 +62,10 @@
       "adaptive/selector.py": "7327cae937d0e71e7ffc835a37d7eb7b9da200eaf7afc8a671bd9218a0415a3a",
       "pipeline/features.py": "d4bcb53334476fcb715e681aa9e19e4448cc8986badbf4f5f5c32d3bbc9de68e",
       "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5",
-      "serving/forecaster.py": "a7af65f0178707ad11b3da23565edec105bb696130bd1a3c96bb8c184656fd51"
+      "serving/forecaster.py": "8ffb95d171f40418e1f76f55a0c569c9a2d4c19ea9887b3f9729ef19db7a5c2e"
     },
     "code_commit": null,
-    "artifact_set_sha256": "3ce2eb7d83742210c3b97fe6a456c95c977688be7079d4cfff596db9a3fc57ad"
+    "artifact_set_sha256": "3e62d6bf4ec7d38d37467ab347a828f98c3d98a4a9d390f7c5b804d4a3b8b166"
   },
   "comparators": {
     "primary_baseline": "Persistence (M0)",
@@ -79,14 +79,14 @@
         "role": "best benchmark baseline, same trees with alpha = 1 at 2h and 3h"
       },
       {
-        "id": "Frozen Dynamic STGNN",
-        "role": "required by master plan",
-        "status": "V2 prospective container idle since 2026-12-15 00:00 UTC; it reads PostgreSQL under V2 rules, not the V3 cutoff. Reuse needs a decision on reconfiguring it; not yet compatible."
+        "id": "V2-Dynamic-STGNN",
+        "role": "secondary comparator, no decision gate",
+        "status": "frozen V2 artifacts (model manifest a4720114...) run by serving/comparators.py on the V3 record"
       },
       {
-        "id": "Safe Selector V2",
-        "role": "required where operationally compatible",
-        "status": "V2 prospective container idle since 2026-12-15 00:00 UTC; it reads PostgreSQL under V2 rules, not the V3 cutoff. Reuse needs a decision on reconfiguring it; not yet compatible."
+        "id": "V2-Safe-Selector",
+        "role": "secondary comparator, no decision gate",
+        "status": "unchanged V2 select_v2 rule on V2-Dynamic-STGNN output"
       }
     ],
     "exploratory": [
@@ -94,7 +94,9 @@
         "id": "V3-B2-M3",
         "role": "context-aware variant, logged only, no decision"
       }
-    ]
+    ],
+    "v2_input_difference": "Same cutoff, AQ and features as V3. Weather is ICON Single Runs instead of the Open-Meteo best-match forecast V2 fetched at run time, so these rows are the frozen V2 models under V3 inputs, not a replay of the V2 system.",
+    "analysis": "complete-case MAE against persistence on the same keys, per horizon and pooled 2-3h; exploratory only"
   },
   "primary_metric": "MAE pooled over h = 2 and 3, all points and origins, equal weight",
   "hypothesis": "H1: MAE(V3-B1-M3) - MAE(Persistence) < 0 on the primary metric",
@@ -173,14 +175,19 @@
     "models_issued": [
       "Persistence",
       "V3-B1-M3",
-      "M3-raw (2h, 3h)"
+      "M3-raw (2h, 3h)",
+      "V2-Dynamic-STGNN",
+      "V2-Safe-Selector"
     ],
-    "evaluator_sha256": "400a9552f92e56512d3aed4c78d8261bfd36c315f137434aacce0b13480b87f4",
+    "evaluator_sha256": "b2fe9b52af281cc2c7976c3f087f25e1cbd6ed3308656a63fc4a86e4f0f9fedb",
     "targets_sha256": "9406880bce1b3b55e1a6ad636bf2539cdc37e8a9a6b380923e1d358344cc0f7b",
-    "dockerfile_sha256": "325cfd64445ca961031877fa77d2eda06542123c44b1c2b8f7882c24e7ae5fd4",
+    "dockerfile_sha256": "8a075fd484e3f1311f35e5889c2f14d06393ff27d3aff27ff2382691889766fe",
     "requirements_sha256": "000deb782d2b2f3b0b82ddd7be29713723fecee83ef83e32c3a66ddea420975f",
     "golden_sha256": "d0111686ff60896d27775f2402eaff037ad9b792cc514f7fe638f50539c94d25",
-    "dry_run_image_id": "sha256:971df040a1b355f8969a440148d1f743277c6d711f28250004f1dc72c7d7391e",
-    "image_note": "base image python:3.12-slim is resolved at build time; record the official image id at lock and do not rebuild during the window"
+    "dry_run_image_id": "sha256:53ee91a7230dde4e06c631f9484f98b5e07c673e4feadf0c5a3229dfe1ae0455",
+    "image_note": "base image python:3.12-slim is resolved at build time; record the official image id at lock and do not rebuild during the window",
+    "requirements_comparators_sha256": "6da7b36307f2cd4f3ddf58b282ba89fd2b18ee26c93895c4804e95d7b9dacf2f",
+    "comparators_sha256": "ff89641545183b0ba8da9c132a889c105ed1f5bd0865ef52f34056bae56865fa",
+    "comparator_set_sha256": "0fac2a56bca5ee20d9aa8234170ed052f8b41beaa3066beeab6dcc82ab4a1c00"
   }
 }

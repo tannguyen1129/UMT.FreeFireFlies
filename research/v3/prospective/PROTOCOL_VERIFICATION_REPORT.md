@@ -1,6 +1,6 @@
 # Phase 5 · Báo cáo kiểm tra giao thức
 
-Ngày 17/12/2026. **7/9 hạng mục đạt, 2 hạng mục còn chờ dữ liệu thật.** Chưa khóa đăng ký. Mã ở [serving/](../serving), kiểm thử ở [test_serving.py](../serving/test_serving.py). Tất cả kiểm thử dùng dữ liệu tổng hợp hoặc dữ liệu shadow ngoài cửa sổ chính thức.
+Ngày 17/12/2026. **8/9 hạng mục đạt, đợt chạy thử đầu cuối còn chờ đường mô hình trên dữ liệu thật.** Chưa khóa đăng ký. Mã ở [serving/](../serving), kiểm thử ở [test_serving.py](../serving/test_serving.py). Tất cả kiểm thử dùng dữ liệu tổng hợp hoặc dữ liệu shadow ngoài cửa sổ chính thức.
 
 | # | Hạng mục master plan | Kết quả | Bằng chứng |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Ngày 17/12/2026. **7/9 hạng mục đạt, 2 hạng mục còn chờ dữ li�
 ## Còn chờ
 
 - **Đường mô hình trên dữ liệu thật.** Shadow cần đủ 24 giờ AQ và ICON, dự kiến từ gốc 17:00 UTC ngày 17/12. Sau ít nhất 24 giờ, chạy `deployment/dryrun-e2e.sh 2026-12-17T17:00:00Z 2026-12-18T17:00:00Z` trên VM2. Cần thấy 0 conflict, tỷ lệ qua mô hình gần 100% và G5, G6 đạt. Kết quả G1–G3 của đợt chạy thử không có giá trị kết luận và không được dùng để chỉnh giao thức.
-- **Hai mô hình đối chứng V2.** Container prospective của V2 ngừng phát từ 15/12 00:00 UTC. Nó đọc PostgreSQL theo quy tắc V2, không cùng cutoff V3. Có hai cách: cấu hình lại container V2 cho cửa sổ mới, hoặc ghi vào giao thức rằng hai mô hình này không tương thích. Việc chọn cách nào cần chủ nhiệm quyết định.
+- **Hai mô hình đối chứng V2: đã giải quyết theo phương án A.** [comparators.py](../serving/comparators.py) gọi nguyên văn `infer_dynamic` và `select_v2` của V2 trên tensor mà `features.build` tạo cho V3. FIELDS của V3 trùng FEATURE_NAMES của V2. Trước khi chạy, mã kiểm tra manifest mô hình V2 đã đăng ký (a4720114…) và hash từng tệp trọng số. Kiểm thử cho kết quả trùng với `create_record` của V2 trên cùng đầu vào, cả ba nhánh selector, đạt trên máy phát triển và trong container VM2. Mã V2 trong image trùng hash với container V2 đang chạy. Kết quả ghi vào bảng riêng, chỉ ghi thêm, không bao giờ chặn dự báo chính thức, và không có cổng quyết định. Khác biệt duy nhất so với hệ thống V2: thời tiết là ICON Single Runs thay vì Open-Meteo best match gọi lúc chạy. Do đây là mô hình V2 trên đầu vào V3, không tái tạo dự báo V2 đã lưu được vì V2 không lưu giá trị thời tiết.
 
 ## Rủi ro đã thấy
 
