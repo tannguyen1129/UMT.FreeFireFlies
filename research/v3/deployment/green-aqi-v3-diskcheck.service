@@ -1,0 +1,8 @@
+[Unit]
+Description=Green-AQI V3 disk headroom check
+OnFailure=green-aqi-unit-failure@%n.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/opt/green-aqi-v3-backup/diskcheck-v3.sh

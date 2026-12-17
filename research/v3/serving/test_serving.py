@@ -180,9 +180,9 @@ class Forecaster(unittest.TestCase):
             self.run_at(8, model=changed)
 
     def test_late_first_issue_refused(self):
-        self.assertEqual(self.run_at(51)["result"], "late_refused")
-        now = O + timedelta(minutes=49)
-        out = fc.issue(self.shadow, self.store, GRID, MODEL, O, now, clock=lambda: O + timedelta(minutes=51))
+        self.assertEqual(self.run_at(16)["result"], "late_refused")
+        now = O + timedelta(minutes=14)
+        out = fc.issue(self.shadow, self.store, GRID, MODEL, O, now, clock=lambda: O + timedelta(minutes=16))
         self.assertEqual(out["result"], "late_refused")
         self.assertEqual(self.store.execute("SELECT count(*) FROM issues").fetchone()[0], 0)
         with self.assertRaises(ValueError):
@@ -231,7 +231,7 @@ def synthetic(path, origins, v3=None, late=(), skip=(), h1_shift=0.0, artifact="
         if i in skip:
             continue
         key = stamp(o)
-        issued = o + timedelta(minutes=51 if i in late else 6)
+        issued = o + timedelta(minutes=16 if i in late else 6)
         db.execute("INSERT INTO issues VALUES(?,?,?,?,?,?)", (key, stamp(issued), "ok", "", "r" * 64, artifact))
         for g in POINTS:
             for h in (1, 2, 3):
@@ -280,8 +280,13 @@ class Evaluator(unittest.TestCase):
         errs = [abs(TARGET(o, g) - TARGET(o + h * HOUR, g)) for o in self.origins for g in POINTS for h in (2, 3)]
         self.assertAlmostEqual(r["primary"]["mae_v3"], 1.0, places=12)
         self.assertAlmostEqual(r["primary"]["mae_persistence"], sum(errs) / len(errs), places=12)
-        self.assertEqual(r["passed"]["G4"], "not_evaluable")
-        self.assertEqual(r["overall"], "pass, elevated-origin performance untested")
+        self.assertEqual(r["passed"]["G4"], "NOT_EVALUABLE")
+        self.assertEqual(r["overall"], "SUPPORTED_WITHIN_OBSERVED_RANGE")
+        self.assertTrue(r["overall_supported"])
+        self.assertFalse(r["high_pollution_validated"])
+        self.assertIn("pooled", r["gates"]["G2"])
+        self.assertEqual(r["issuance"]["minutes_after_origin_max"], 6.0)
+        self.assertEqual(r["issuance"]["min_effective_lead_1h_minutes"], 54.0)
         self.assertEqual(r["gates"]["G7"]["coverage"], 1.0)
         self.assertTrue(all(r["passed"][g] is True for g in ("G1", "G2", "G3", "G5", "G6", "G7")))
 
@@ -300,15 +305,18 @@ class Evaluator(unittest.TestCase):
     def test_invalidation(self):
         r = self.run_eval(skip=set(range(6)))
         self.assertEqual(r["invalidation_limit"], 5)
-        self.assertEqual(r["overall"], "invalidated")
+        self.assertEqual(r["overall"], "INVALIDATED")
+        self.assertFalse(r["overall_supported"])
 
     def test_elevated_gate(self):
         high = lambda t, g: 40.0 + POINTS.index(g) + (t.hour % 4)  # noqa: E731
         worse = lambda o, g, h: high(o + h * HOUR, g) + 9.0  # noqa: E731
         r = self.run_eval(value=high, v3=worse)
         self.assertGreaterEqual(r["gates"]["G4"]["pairs"], 100)
-        self.assertFalse(r["passed"]["G4"])
-        self.assertEqual(r["overall"], "not established")
+        self.assertEqual(r["passed"]["G4"], "FAIL")
+        self.assertEqual(r["gates"]["G4"]["episodes"], 1)
+        self.assertEqual(r["overall"], "NOT_ESTABLISHED")
+        self.assertFalse(r["high_pollution_validated"])
 
     def test_h1_policy_artifact_and_gap(self):
         self.assertFalse(self.run_eval(h1_shift=0.5)["passed"]["G5"])
@@ -317,6 +325,12 @@ class Evaluator(unittest.TestCase):
         self.assertEqual(gap["gates"]["G7"]["longest_gap_h"], 25)
         self.assertFalse(gap["passed"]["G7"])
         self.assertFalse(self.run_eval(paths="fallback:invalid_channel")["passed"]["G7"])
+
+    def test_deadline_and_episodes(self):
+        self.assertEqual(ev.DEADLINE, fc.DEADLINE)
+        self.assertEqual(ev.DEADLINE, timedelta(minutes=15))
+        self.assertEqual(ev.episodes([0, 1, 2, 5, 10, 11, 30]), 3)
+        self.assertEqual(ev.episodes([]), 0)
 
     def test_wrong_target_window_rejected(self):
         path = self.dir / "w.sqlite"

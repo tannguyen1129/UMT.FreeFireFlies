@@ -37,7 +37,8 @@ COLS = [
     "longitude",
 ]
 SOURCES = {"aq_source": "openweathermap", "weather_source": "open-meteo"}
-DEADLINE = timedelta(minutes=50)
+# Before any observation eligible as a 1h target exists (window [origin+15m, origin+1h]).
+DEADLINE = timedelta(minutes=15)
 OFFICIAL = "V3-B1-M3"
 MODELS = ("Persistence", OFFICIAL, "M3-raw")
 STORE = """

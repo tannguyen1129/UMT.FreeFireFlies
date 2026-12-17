@@ -19,7 +19,8 @@ from pipeline.features import Missing, build  # noqa: E402
 
 V2_MODEL_MANIFEST_SHA256 = "a4720114e57f4310e59f35d99239effa51a4f1d248ea3c0a7d834cceaaa431d9"
 V2_SELECTOR_MANIFEST_SHA256 = "3d56917563f78efa3d47ca7811b16dfb3a7a6eaa68119df58e4291b574200d79"
-DYNAMIC, SELECTOR = "V2-Dynamic-STGNN", "V2-Safe-Selector"
+# Named V2-ICON: frozen V2 models under V3 (ICON) inputs, not the original V2 system.
+DYNAMIC, SELECTOR = "V2-ICON-Dynamic-STGNN", "V2-ICON-Safe-Selector"
 
 
 class ComparatorConflict(RuntimeError):

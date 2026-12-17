@@ -22,10 +22,12 @@ from pipeline.events import canonical, sha, stamp, utc  # noqa: E402
 
 OFFICIAL = "V3-B1-M3"
 H = timedelta(hours=1)
-DEADLINE = timedelta(minutes=50)
+# Earliest observation eligible as a 1h target is origin + 60 - 45 = 15 minutes.
+DEADLINE = timedelta(minutes=15)
 BLOCK, DRAWS, SEED = 24, 10000, 20270105
 G3_PCT = 1.0
 ELEVATED, MIN_PAIRS, MIN_ORIGINS = 35.0, 100, 12
+EPISODE_GAP_H = 3  # elevated origins further apart than this start a new episode
 COVERAGE, MODEL_PATH, MAX_GAP = 0.95, 0.90, 24
 TRIGGERS = {"issues_frozen", "issues_kept", "forecasts_frozen", "forecasts_kept"}
 
@@ -95,6 +97,15 @@ def exploratory(secondary, T, origins, points):
             )
         out[model] = stats
     return out
+
+
+def episodes(indices, gap=EPISODE_GAP_H):
+    count, last = 0, None
+    for i in sorted(set(int(x) for x in indices)):
+        if last is None or i - last > gap:
+            count += 1
+        last = i
+    return count
 
 
 def longest_gap(flags):
@@ -170,6 +181,14 @@ def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
     elev_origins = len(np.unique(k["i"][elevated]))
     elev_eval = pair_count >= MIN_PAIRS and elev_origins >= MIN_ORIGINS
     elev = mae(elevated) if elevated.any() else (math.nan, math.nan)
+    if not elev_eval:
+        g4 = "NOT_EVALUABLE"
+    else:
+        g4 = "PASS" if elev[0] <= elev[1] else "FAIL"
+    minutes = sorted(
+        (utc(i["issued_at"]) - utc(o)).total_seconds() / 60 for o, i in issues.items()
+        if first <= utc(o) < end
+    )
 
     g5_bad = 0
     for (o, g, h, model), (value, _) in forecasts.items():
@@ -191,9 +210,16 @@ def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
 
     gates = {
         "G1": {h: mae(by_h[h]) for h in (2, 3)},
-        "G2": ci_h,
+        "G2": {"pooled": ci, **ci_h},
         "G3": gain,
-        "G4": {"pairs": pair_count, "origins": elev_origins, "mae_v3_p": elev},
+        "G4": {
+            "status": g4,
+            "pairs": pair_count,
+            "origins": elev_origins,
+            "episodes": episodes(k["i"][elevated]),
+            "mae_v3_p": elev,
+            "reason": None if elev_eval else f"needs >= {MIN_PAIRS} pairs over >= {MIN_ORIGINS} origins",
+        },
         "G5": {"violations": g5_bad},
         "G6": {
             "late_issues": len(late),
@@ -206,22 +232,24 @@ def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
     }
     passed = {
         "G1": all(v < p for v, p in gates["G1"].values()),
-        "G2": all(c[1] < 0 for c in ci_h.values()),
+        "G2": ci[1] < 0 and all(c[1] < 0 for c in ci_h.values()),
         "G3": gain >= G3_PCT,
-        "G4": (elev[0] <= elev[1]) if elev_eval else "not_evaluable",
+        "G4": g4,
         "G5": g5_bad == 0,
         "G6": not (late or artifact_bad or unhashed or (TRIGGERS - triggers) or pit_conflicts),
         "G7": coverage >= COVERAGE and model_share >= MODEL_PATH and gap <= MAX_GAP,
     }
     limit = math.ceil(0.10 * len(origins))
+    others = all(v is True for g, v in passed.items() if g != "G4")
     if missing_origins > limit:
-        overall = "invalidated"
-    elif all(v is True for g, v in passed.items() if g != "G4") and passed["G4"] is True:
-        overall = "success"
-    elif all(v is True for g, v in passed.items() if g != "G4") and passed["G4"] == "not_evaluable":
-        overall = "pass, elevated-origin performance untested"
+        overall = "INVALIDATED"
+    elif others and g4 == "PASS":
+        overall = "SUPPORTED"
+    elif others and g4 == "NOT_EVALUABLE":
+        # Registered conditional gate: the claim is limited to the observed concentration range.
+        overall = "SUPPORTED_WITHIN_OBSERVED_RANGE"
     else:
-        overall = "not established"
+        overall = "NOT_ESTABLISHED"
 
     cc = primary & k["cc"].astype(bool)
     return {
@@ -235,12 +263,23 @@ def evaluate(store, targets, grid, artifact_hash, first, end, pit_conflicts=0):
         "gates": gates,
         "passed": passed,
         "overall": overall,
+        "overall_supported": overall in ("SUPPORTED", "SUPPORTED_WITHIN_OBSERVED_RANGE"),
+        "high_pollution_validated": g4 == "PASS",
+        "issuance": {
+            "issued_origins": len(minutes),
+            "minutes_after_origin_median": float(np.median(minutes)) if minutes else None,
+            "minutes_after_origin_max": minutes[-1] if minutes else None,
+            "min_effective_lead_1h_minutes": 60 - minutes[-1] if minutes else None,
+            "model_path_share_2_3h": model_share,
+            "fallback_share_2_3h": 1 - model_share if v3_rows else None,
+        },
         "sensitivity_complete_case": dict(zip(("mae_v3", "mae_persistence"), mae(cc), strict=True)) if cc.any() else None,
         "exploratory_block48": block_bootstrap(series(primary), block=48),
         "exploratory_secondary_models": exploratory(secondary, T, origins, points),
         "settings": {
             "block": BLOCK, "draws": DRAWS, "seed": SEED, "g3_pct": G3_PCT,
             "elevated": ELEVATED, "min_pairs": MIN_PAIRS, "min_origins": MIN_ORIGINS,
+            "episode_gap_h": EPISODE_GAP_H, "deadline_minutes": DEADLINE.total_seconds() / 60,
             "coverage": COVERAGE, "model_path": MODEL_PATH, "max_gap_h": MAX_GAP,
         },
     }

@@ -1,6 +1,6 @@
 {
   "protocol": "green-aqi-v3-prospective",
-  "version": "draft-3",
+  "version": "draft-4",
   "drafted": "2026-12-17",
   "protocol_locked": false,
   "lock_prerequisites": [
@@ -39,7 +39,8 @@
     "rule": "cutoff = origin; every input selected by pipeline.features.asof with fetched_at, ingested_at and source_issued_at <= origin",
     "builder": "pipeline.features.build(aq_source='openweathermap', weather_source='open-meteo')",
     "weather_source_note": "Wind at origin is ICON Global (Open-Meteo Single Runs), lead 5-11 h observed on VM2. Training used OpenWeather observed wind; impact measured in p402/P4_02_REPORT.md.",
-    "forecast_commit_deadline": "origin + 50 minutes, append-only, first committed record per key is final"
+    "forecast_commit_deadline": "origin + 15 minutes, before any observation eligible as the 1h target exists (target window [origin + 15 min, origin + 1 h]); attempts at minute 07 and 13; append-only; first committed record per key is final; no backfill",
+    "issuance_reporting": "evaluator reports actual issue minutes after origin, minimum effective 1h lead time, and model-path versus fallback shares"
   },
   "target": {
     "variable": "pm2_5 (µg/m³) from OpenWeather Air Pollution as collected on VM2",
@@ -79,12 +80,12 @@
         "role": "best benchmark baseline, same trees with alpha = 1 at 2h and 3h"
       },
       {
-        "id": "V2-Dynamic-STGNN",
+        "id": "V2-ICON-Dynamic-STGNN",
         "role": "secondary comparator, no decision gate",
         "status": "frozen V2 artifacts (model manifest a4720114...) run by serving/comparators.py on the V3 record"
       },
       {
-        "id": "V2-Safe-Selector",
+        "id": "V2-ICON-Safe-Selector",
         "role": "secondary comparator, no decision gate",
         "status": "unchanged V2 select_v2 rule on V2-Dynamic-STGNN output"
       }
@@ -99,7 +100,7 @@
     "analysis": "complete-case MAE against persistence on the same keys, per horizon and pooled 2-3h; exploratory only"
   },
   "primary_metric": "MAE pooled over h = 2 and 3, all points and origins, equal weight",
-  "hypothesis": "H1: MAE(V3-B1-M3) - MAE(Persistence) < 0 on the primary metric",
+  "hypothesis": "H1: MAE(V3-B1-M3) - MAE(Persistence) < 0 on the primary metric, tested by the pooled 2-3h block-bootstrap interval",
   "bootstrap": {
     "statistic": "mean over origins of d_t, d_t = mean over points and h in {2,3} of |V3 - y| - |P - y|",
     "method": "paired circular block bootstrap over origin hours",
@@ -112,18 +113,32 @@
   },
   "gates": {
     "G1": "Observed MAE of V3 below Persistence at 2h and at 3h separately",
-    "G2": "Upper bound of the 95% bootstrap interval of DeltaMAE below 0 at 2h and at 3h",
-    "G3": "Relative MAE reduction on the primary metric >= 1.0%",
+    "G2": "Primary test: upper bound of the 95% interval of pooled 2-3h DeltaMAE below 0. Additional constraint: upper bounds below 0 at 2h and at 3h separately",
+    "G3": "Relative MAE reduction on the primary metric >= 1.0%, point estimate (not a test that the true effect is >= 1%)",
     "G4": {
       "rule": "On point-origin pairs with Persistence >= 35 µg/m³, MAE of V3 at 2-3h not above Persistence",
-      "evaluable_if": "at least 100 such pairs spread over at least 12 distinct origins",
-      "if_not_evaluable": "G4 reported as not evaluable; the overall result is labelled 'pass, elevated-origin performance untested' and no claim about elevated episodes is made",
+      "states": {
+        "PASS": "evaluable and rule met",
+        "FAIL": "evaluable and rule not met",
+        "NOT_EVALUABLE": "fewer than 100 pairs or fewer than 12 distinct origins"
+      },
+      "conditional_gate": "registered as conditional: NOT_EVALUABLE is never counted as PASS; the conclusion is then limited to the observed concentration range and high_pollution_validated = false",
+      "episodes": "number of distinct elevated episodes reported (elevated origins more than 3 h apart start a new episode)",
       "exploratory": "same comparison at >= 25 µg/m³ and per pollution episode, descriptive only"
     },
     "G5": "Every issued V3 1h forecast equals persistence exactly",
-    "G6": "Every forecast committed before the deadline with verifiable provenance; artifact hashes identical at start, daily and end; zero rewritten records",
+    "G6": "Every forecast committed by origin + 15 min with verifiable provenance; artifact hashes identical at start, daily and end; zero rewritten records",
     "G7": "V3 issued for >= 95% of the 18,000 point-origins; >= 90% of issued 2-3h forecasts use the model path rather than fallback; no gap longer than 24 consecutive hours",
-    "overall": "Success only if G1-G7 all pass, with the G4 rule above; every gate is reported separately"
+    "overall": {
+      "SUPPORTED": "G1-G7 pass and G4 = PASS",
+      "SUPPORTED_WITHIN_OBSERVED_RANGE": "G1-G3 and G5-G7 pass and G4 = NOT_EVALUABLE",
+      "NOT_ESTABLISHED": "any gate fails, including G4 = FAIL",
+      "INVALIDATED": "more than 10% of origins missing",
+      "fields": [
+        "overall_supported",
+        "high_pollution_validated"
+      ]
+    }
   },
   "missing_data": {
     "primary": "Keys without a frozen target or without persistence are excluded for every method. A missing or late V3 forecast is scored as persistence (conservative, intention to forecast).",
@@ -167,17 +182,24 @@
       "adaptive/FINAL_MODEL_SELECTION_REPORT.md",
       "p402/results/replay.json",
       "p402/results/mde.json"
-    ]
+    ],
+    "probability_all_gates": "bounded above by the G3 probability (about 0.52) under F-regime assumptions; not a success probability",
+    "probability_G2": {
+      "pooled": 1.0,
+      "2h": 1.0,
+      "3h": 0.93
+    },
+    "mde_assumptions": "January 2027 hourly loss differentials share the distribution and autocorrelation of the development panel; SE of a 720-hour mean from circular 24-hour block resampling; normal approximation; one-sided 2.5%, power 80%; true effect equal to the development estimate for the pass probabilities"
   },
   "serving": {
-    "forecaster": "serving/forecaster.py run, hourly at minute 07 UTC, container --network none, shadow store mounted read-only",
+    "forecaster": "serving/forecaster.py run at minute 07 and 13 UTC, container --network none, shadow store mounted read-only",
     "store": "separate append-only SQLite (application_id 310005, update/delete triggers)",
     "models_issued": [
       "Persistence",
       "V3-B1-M3",
       "M3-raw (2h, 3h)",
-      "V2-Dynamic-STGNN",
-      "V2-Safe-Selector"
+      "V2-ICON-Dynamic-STGNN",
+      "V2-ICON-Safe-Selector"
     ],
     "evaluator_sha256": "b2fe9b52af281cc2c7976c3f087f25e1cbd6ed3308656a63fc4a86e4f0f9fedb",
     "targets_sha256": "9406880bce1b3b55e1a6ad636bf2539cdc37e8a9a6b380923e1d358344cc0f7b",
@@ -185,9 +207,18 @@
     "requirements_sha256": "000deb782d2b2f3b0b82ddd7be29713723fecee83ef83e32c3a66ddea420975f",
     "golden_sha256": "d0111686ff60896d27775f2402eaff037ad9b792cc514f7fe638f50539c94d25",
     "dry_run_image_id": "sha256:53ee91a7230dde4e06c631f9484f98b5e07c673e4feadf0c5a3229dfe1ae0455",
-    "image_note": "base image python:3.12-slim is resolved at build time; record the official image id at lock and do not rebuild during the window",
+    "image_note": "base image pinned by digest; apt and transitive pip packages are resolved at build time, so the official image id recorded at lock is the binding artifact and is not rebuilt during the window",
     "requirements_comparators_sha256": "6da7b36307f2cd4f3ddf58b282ba89fd2b18ee26c93895c4804e95d7b9dacf2f",
     "comparators_sha256": "ff89641545183b0ba8da9c132a889c105ed1f5bd0865ef52f34056bae56865fa",
-    "comparator_set_sha256": "0fac2a56bca5ee20d9aa8234170ed052f8b41beaa3066beeab6dcc82ab4a1c00"
-  }
+    "comparator_set_sha256": "0fac2a56bca5ee20d9aa8234170ed052f8b41beaa3066beeab6dcc82ab4a1c00",
+    "base_image": "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+  },
+  "changes_from_draft_3": [
+    "forecast deadline origin + 15 min (was 50), attempts at minute 07 and 13",
+    "G2 includes the pooled interval as the primary test",
+    "G4 states PASS / FAIL / NOT_EVALUABLE, episodes reported, four overall labels",
+    "joint probability of all gates stated as bounded by P(G3)",
+    "V2 comparators renamed V2-ICON-*",
+    "base image pinned by digest"
+  ]
 }
