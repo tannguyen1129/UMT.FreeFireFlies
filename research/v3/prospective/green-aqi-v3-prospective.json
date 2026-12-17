@@ -161,9 +161,9 @@
     "first-release versus revised targets"
   ],
   "retention": {
-    "store": "append-only SQLite on VM2 plus daily age-encrypted copy to Cloudflare R2 (green-aqi-v3-backup.timer)",
+    "store": "append-only shadow and forecast stores on VM2 plus a daily age-encrypted full snapshot of both, with evaluation outputs, to Cloudflare R2 green-aqi-backup/v3-shadow/ (green-aqi-v3-backup.timer)",
     "keep": "at least until publication of Paper 1 and two years after",
-    "r2_lifecycle": "to be confirmed for prefix green-aqi-backup/v3-shadow before lock",
+    "r2_lifecycle": "not readable with the backup token (GetBucketLifecycleConfiguration returns 403). deploy/BACKUP.md documents one rule deleting daily/ after 30 days and keeping monthly/. Each V3 snapshot is cumulative, so even a bucket-wide 30-day rule keeps full history while backups run. Before lock: confirm the rule prefix in the Cloudflare dashboard and copy the lock-time and post-window snapshots to a long-term prefix",
     "disk_headroom": "hourly green-aqi-v3-diskcheck alerts through green-aqi-unit-failure@ at >= 90% used or < 8 GiB free; measured growth about 10 MB/day shadow and 10 MB/day PostgreSQL, about 1-1.5 GB to 2027-02-04 plus one image build"
   },
   "development_evidence": {

@@ -53,3 +53,9 @@ sudo journalctl -u green-aqi-v3-forecast.service -n 5 --no-pager -o cat
 ## Cảnh báo dung lượng
 
 green-aqi-v3-diskcheck.timer chạy phút 45 mỗi giờ, script ở /opt/green-aqi-v3-backup/diskcheck-v3.sh. Unit thất bại khi / dùng từ 90% hoặc còn dưới 8 GiB, và gọi green-aqi-unit-failure@ như backup gốc. Ngày 17/12 lúc 08:05 UTC: dùng 85%, còn 15 GiB. Docker chiếm phần lớn với 12,5 GB image và 7,6 GB build cache có thể thu hồi, phần lớn thuộc dự án khác trên VM2.
+
+## Bổ sung backup V3 (17/12/2026)
+
+Từ commit 9c9b5af, mỗi bản backup gồm thêm mọi kho dự báo trong ~/green-aqi-v3-forecasts (chụp bằng SQLite backup API, kiểm tra integrity) cùng các tệp .json, .jsonl, .env ở đó. Lượt 08:14 UTC tải 1,25 MB. Diễn tập khôi phục đạt với shadow (4.125 sự kiện) và bốn kho dự báo.
+
+Lifecycle R2: token backup không có quyền đọc cấu hình bucket (403). Theo deploy/BACKUP.md, rule xóa `daily/` sau 30 ngày và giữ `monthly/`. Mỗi bản V3 là ảnh chụp toàn bộ, nên kể cả khi rule áp cho cả bucket, lịch sử vẫn còn đủ trong các bản mới nhất, miễn là backup còn chạy. Trước khi khóa cần xem rule trên Cloudflare (R2 → green-aqi-backup → Settings → Object lifecycle rules), xác nhận rule chỉ có tiền tố `daily/`. Cần chép bản lúc khóa và bản sau cửa sổ sang tiền tố lưu lâu dài.
