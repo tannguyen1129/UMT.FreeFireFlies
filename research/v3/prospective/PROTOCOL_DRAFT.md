@@ -36,7 +36,7 @@ Hiệu ứng phát triển 1,007% gần như trùng ngưỡng G3. Kể cả khi 
 ## Còn phải làm trước khi khóa
 
 1. VM2 xác nhận `window_verified=true` trên cửa sổ thật, dự kiến lượt 00:02 ngày 18/12 giờ Việt Nam.
-2. Danh mục Phase 5 trong master plan:
+2. Danh mục Phase 5 trong master plan, trạng thái ở [PROTOCOL_VERIFICATION_REPORT.md](PROTOCOL_VERIFICATION_REPORT.md):
    - kiểm tra suy luận khi gắn bundle với `features.build`;
    - fallback khi thiếu đầu vào;
    - khởi động lại dịch vụ và tính idempotent;

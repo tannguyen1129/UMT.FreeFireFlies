@@ -1,0 +1,34 @@
+# Phase 5 · Báo cáo kiểm tra giao thức
+
+Ngày 17/12/2026. **7/9 hạng mục đạt, 2 hạng mục còn chờ dữ liệu thật.** Chưa khóa đăng ký. Mã ở [serving/](../serving), kiểm thử ở [test_serving.py](../serving/test_serving.py). Tất cả kiểm thử dùng dữ liệu tổng hợp hoặc dữ liệu shadow ngoài cửa sổ chính thức.
+
+| # | Hạng mục master plan | Kết quả | Bằng chứng |
+|---|---|---|---|
+| 1 | Suy luận đúng | Đạt | Loader tối giản trùng từng bit với `bundle.Candidate` trên 12 bản ghi golden và một bản ghi do `features.build` dựng. Golden cũng đạt trong container trên VM2. |
+| 2 | Đầu vào đúng thời điểm | Đạt | Thêm AQ và một bản chạy ICON đến sau cutoff không đổi dự báo. Trên VM2, phát lại 4 gốc 03–06 UTC sau 1–4 giờ vẫn trùng từng byte. |
+| 3 | Fallback khi thiếu đầu vào | Đạt | Kênh gió không hợp lệ thì về Persistence ở điểm đó. `build` thiếu dữ liệu thì toàn lưới về Persistence. Điểm thiếu PM hiện tại thì không phát. VM2 lúc 07:00 UTC fallback đúng vì thiếu ICON trước giờ khởi động shadow. |
+| 4 | Khởi động lại | Đạt | Phát lại cùng gốc trả `verified_identical`. Bản ghi khác thì báo `Conflict`, bản ghi đầu giữ nguyên. Timer không chạy bù. |
+| 5 | Lưu trữ và idempotent | Đạt | Kho riêng có trigger chặn UPDATE/DELETE và kiểm tra application_id. Phát lần đầu sau hạn 50 phút bị từ chối. |
+| 6 | Khóa forecast và nhãn | Đạt | Khóa (gốc, điểm, h, mô hình), nhãn tại gốc + h theo `asof` cutoff bằng giờ nhãn. Persistence lấy từ cùng tệp nhãn nên sự cố của forecaster không làm mất khóa. |
+| 7 | Evaluator trên fixture | Đạt | 7 kiểm thử có đáp án biết trước: ITT, trễ hạn, mất hiệu lực, G4 đủ/thiếu mẫu, G5, sai hash, khoảng trống > 24 giờ, sai cửa sổ nhãn. Kiểm thử đã bắt một lỗi đọc nhầm cột path ở G7, đã sửa trước khi commit. |
+| 8 | Kiểm tra độc lập chỉ số | Đạt | Bản Python thuần tính lại MAE, chuỗi chênh lệch theo giờ và phân vị bootstrap, khớp tới 1e-10. |
+| 9 | Chạy thử đầu cuối | **Một phần** | Timer chạy thử hằng giờ phút 07 từ 17/12, kho dryrun-20261217.sqlite. Replay 4 gốc đi hết forecaster → nhãn → evaluator trong container. Chưa có gốc nào đi qua đường mô hình. |
+
+## Còn chờ
+
+- **Đường mô hình trên dữ liệu thật.** Shadow cần đủ 24 giờ AQ và ICON, dự kiến từ gốc 17:00 UTC ngày 17/12. Sau ít nhất 24 giờ, chạy `deployment/dryrun-e2e.sh 2026-12-17T17:00:00Z 2026-12-18T17:00:00Z` trên VM2. Cần thấy 0 conflict, tỷ lệ qua mô hình gần 100% và G5, G6 đạt. Kết quả G1–G3 của đợt chạy thử không có giá trị kết luận và không được dùng để chỉnh giao thức.
+- **Hai mô hình đối chứng V2.** Container prospective của V2 ngừng phát từ 15/12 00:00 UTC. Nó đọc PostgreSQL theo quy tắc V2, không cùng cutoff V3. Có hai cách: cấu hình lại container V2 cho cửa sổ mới, hoặc ghi vào giao thức rằng hai mô hình này không tương thích. Việc chọn cách nào cần chủ nhiệm quyết định.
+
+## Rủi ro đã thấy
+
+- `build` đòi đủ 24 giờ ICON quá khứ và 3 giờ ICON tương lai, dù M3 chỉ dùng gió tại gốc. Nếu thiếu một bản chạy ICON quá 24 giờ, toàn lưới về fallback. G7 cho phép tối đa 10% không qua mô hình. Không nới hợp đồng này vì features.py đã nằm trong danh sách hash.
+- Image dựng từ python:3.12-slim tại thời điểm build. Khi khóa phải ghi image ID chính thức và không build lại trong cửa sổ.
+- Forecaster và shadow cùng chạy trên VM2, ổ đĩa đã dùng 84%.
+
+## Tái lập
+
+```bash
+cd research/v3/serving
+python -B -m unittest -v test_serving     # cần numpy, lightgbm; thêm torch/pyarrow để chạy cả so sánh bundle gốc
+python -B make_golden.py                  # chỉ khi cần tạo lại golden, trong môi trường Phase 4
+```

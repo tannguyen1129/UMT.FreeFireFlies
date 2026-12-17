@@ -20,3 +20,5 @@ Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân bi�
 17/12/2026 · P4-02 đạt. Gió ICON khi vận hành lệch xa gió OpenWeather lúc huấn luyện nhưng B1-M3 gần như không đổi. Giữ ICON làm nguồn thời tiết vận hành, không học lại M3. Xem p402/P4_02_REPORT.md.
 
 17/12/2026 · Soạn bản nháp đăng ký prospective/green-aqi-v3-prospective.json, chưa khóa. Giữ ngưỡng G3 1% đã đặt ở Phase 4 dù xác suất ước lượng điểm vượt ngưỡng chỉ khoảng 52%. Ghi trước quy tắc khi không đủ cặp nồng độ cao. Bật backup V3 mã hóa ra R2.
+
+17/12/2026 · Phase 5: phục vụ V3 bằng loader tối giản trong container cô lập mạng, kiểm chứng trùng từng bit với bundle.Candidate. Persistence và nhãn lấy từ tệp nhãn đóng băng. Dự báo V3 thiếu hoặc trễ được tính bằng Persistence. Bật timer chạy thử trên VM2. Chưa quyết định cách xử lý hai mô hình đối chứng V2.

@@ -1,6 +1,6 @@
 {
   "protocol": "green-aqi-v3-prospective",
-  "version": "draft-1",
+  "version": "draft-2",
   "drafted": "2026-12-17",
   "protocol_locked": false,
   "lock_prerequisites": [
@@ -24,7 +24,17 @@
     "grid_file": "research-grid.json",
     "grid_hash_sha256": "4c69149510e27d247dd0483c7b5b50aeb627972358c891a691df0acd6e8e0687"
   },
-  "horizons": {"issued": [1, 2, 3], "primary": [2, 3]},
+  "horizons": {
+    "issued": [
+      1,
+      2,
+      3
+    ],
+    "primary": [
+      2,
+      3
+    ]
+  },
   "information_cutoff": {
     "rule": "cutoff = origin; every input selected by pipeline.features.asof with fetched_at, ingested_at and source_issued_at <= origin",
     "builder": "pipeline.features.build(aq_source='openweathermap', weather_source='open-meteo')",
@@ -51,19 +61,40 @@
       "adaptive/bundle.py": "e345d3042aa01d71ecaf4f522e1c643c50c7b18b13966b44b10e7458ff75a119",
       "adaptive/selector.py": "7327cae937d0e71e7ffc835a37d7eb7b9da200eaf7afc8a671bd9218a0415a3a",
       "pipeline/features.py": "d4bcb53334476fcb715e681aa9e19e4448cc8986badbf4f5f5c32d3bbc9de68e",
-      "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5"
+      "pipeline/events.py": "682ef28cacfa3f61498a9caa5673543c9a00b48276314fa13efafa47f98af6c5",
+      "serving/forecaster.py": "a7af65f0178707ad11b3da23565edec105bb696130bd1a3c96bb8c184656fd51"
     },
-    "code_commit": null
+    "code_commit": null,
+    "artifact_set_sha256": "3ce2eb7d83742210c3b97fe6a456c95c977688be7079d4cfff596db9a3fc57ad"
   },
   "comparators": {
     "primary_baseline": "Persistence (M0)",
     "required": [
-      {"id": "Persistence", "role": "primary baseline"},
-      {"id": "M3-raw", "role": "best benchmark baseline, same trees with alpha = 1 at 2h and 3h"},
-      {"id": "Frozen Dynamic STGNN", "role": "required by master plan", "status": "operational compatibility to be confirmed in Phase 5"},
-      {"id": "Safe Selector V2", "role": "required where operationally compatible", "status": "to be confirmed in Phase 5"}
+      {
+        "id": "Persistence",
+        "role": "primary baseline"
+      },
+      {
+        "id": "M3-raw",
+        "role": "best benchmark baseline, same trees with alpha = 1 at 2h and 3h"
+      },
+      {
+        "id": "Frozen Dynamic STGNN",
+        "role": "required by master plan",
+        "status": "V2 prospective container idle since 2026-12-15 00:00 UTC; it reads PostgreSQL under V2 rules, not the V3 cutoff. Reuse needs a decision on reconfiguring it; not yet compatible."
+      },
+      {
+        "id": "Safe Selector V2",
+        "role": "required where operationally compatible",
+        "status": "V2 prospective container idle since 2026-12-15 00:00 UTC; it reads PostgreSQL under V2 rules, not the V3 cutoff. Reuse needs a decision on reconfiguring it; not yet compatible."
+      }
     ],
-    "exploratory": [{"id": "V3-B2-M3", "role": "context-aware variant, logged only, no decision"}]
+    "exploratory": [
+      {
+        "id": "V3-B2-M3",
+        "role": "context-aware variant, logged only, no decision"
+      }
+    ]
   },
   "primary_metric": "MAE pooled over h = 2 and 3, all points and origins, equal weight",
   "hypothesis": "H1: MAE(V3-B1-M3) - MAE(Persistence) < 0 on the primary metric",
@@ -119,11 +150,37 @@
   },
   "development_evidence": {
     "F_gain_pct": 1.0068,
-    "F_gain_pct_icon_wind": [1.0028, 1.0016],
-    "F_delta_ci95_block24": [-0.0355, -0.0124],
+    "F_gain_pct_icon_wind": [
+      1.0028,
+      1.0016
+    ],
+    "F_delta_ci95_block24": [
+      -0.0355,
+      -0.0124
+    ],
     "mde_720h_pct_of_persistence_F": 0.49,
     "probability_point_gain_ge_1pct_if_F_effect_true": 0.52,
     "mde_720h_pct_of_persistence_R": 4.53,
-    "sources": ["adaptive/FINAL_MODEL_SELECTION_REPORT.md", "p402/results/replay.json", "p402/results/mde.json"]
+    "sources": [
+      "adaptive/FINAL_MODEL_SELECTION_REPORT.md",
+      "p402/results/replay.json",
+      "p402/results/mde.json"
+    ]
+  },
+  "serving": {
+    "forecaster": "serving/forecaster.py run, hourly at minute 07 UTC, container --network none, shadow store mounted read-only",
+    "store": "separate append-only SQLite (application_id 310005, update/delete triggers)",
+    "models_issued": [
+      "Persistence",
+      "V3-B1-M3",
+      "M3-raw (2h, 3h)"
+    ],
+    "evaluator_sha256": "400a9552f92e56512d3aed4c78d8261bfd36c315f137434aacce0b13480b87f4",
+    "targets_sha256": "9406880bce1b3b55e1a6ad636bf2539cdc37e8a9a6b380923e1d358344cc0f7b",
+    "dockerfile_sha256": "325cfd64445ca961031877fa77d2eda06542123c44b1c2b8f7882c24e7ae5fd4",
+    "requirements_sha256": "000deb782d2b2f3b0b82ddd7be29713723fecee83ef83e32c3a66ddea420975f",
+    "golden_sha256": "d0111686ff60896d27775f2402eaff037ad9b792cc514f7fe638f50539c94d25",
+    "dry_run_image_id": "sha256:971df040a1b355f8969a440148d1f743277c6d711f28250004f1dc72c7d7391e",
+    "image_note": "base image python:3.12-slim is resolved at build time; record the official image id at lock and do not rebuild during the window"
   }
 }
