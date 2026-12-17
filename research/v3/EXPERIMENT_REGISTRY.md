@@ -18,3 +18,5 @@ P2-04 đối chiếu VM2 chỉ đọc, P2-05 quét cửa sổ V2, P2-06 thử AP
 P2-07 shadow VM2, P2-08 restore 16/12, P2-09 inference mô hình cũ trong container chỉ đọc. Chi tiết ở SHADOW_OPERATIONS.md và manifests/shadow_start.json. Kiểm thử cửa sổ mô phỏng không phải bằng chứng cửa sổ vận hành.
 
 P3-F và P3-R ngày 17/12/2026, seed 42, ba lượt mỗi bộ, dự báo ngoài mẫu M0–M6, M7 tham chiếu. Chi tiết benchmark/results/benchmark_results.json.
+
+P4-F, P4-R và kiểm tra cố định trọng số tuần đầu, 17/12/2026. 12 selector cộng Persistence, 2 tuần F và 5 tuần R, 3.000 bootstrap vòng seed 1042+h. Xem adaptive/results và adaptive/FINAL_MODEL_SELECTION_REPORT.md.

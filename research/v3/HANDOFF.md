@@ -46,3 +46,7 @@ cycles trả mã lỗi nếu kiểm tra hai chu kỳ thất bại, yêu cầu m�
 ## Sau triển khai VM2
 
 Xem SHADOW_OPERATIONS.md trước. Máy chủ đã có timer, không chạy lại install.sh. Kiểm tra readiness.json mới nhất và trạng thái systemd. Chỉ ghi nhận cửa sổ thật đã đạt khi window_verified=true, bản sao first-complete.sqlite tồn tại và bài replay thành công. Không sử dụng kết quả fixture thay cho kiểm tra này.
+
+## Phase 4
+
+Xem adaptive/README.md. Đã có gói phát triển V3-B1-M3 trên máy cục bộ. Tiếp tục kiểm tra readiness và first-complete.sqlite trên VM2 khi đủ cửa sổ, đối chiếu schema và chênh lệch nguồn gió trước khi khóa. Không đổi dự báo cũ.

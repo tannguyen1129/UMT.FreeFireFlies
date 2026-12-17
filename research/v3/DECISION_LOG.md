@@ -14,3 +14,5 @@ Kiểm tra qua VM1 bằng đường quản trị do chủ dự án xác nhận. 
 Ngày 17/12 chọn Single Runs ICON Global cho nhánh thử nghiệm. Phân biệt giờ init, công bố trên Open-Meteo, giờ nhận và giờ ghi V3. Thu AQ qua bản trích DB chỉ đọc để không nhân số cuộc gọi tới OWM. Chạy timer V3 riêng, dừng ở lớp dữ liệu. Dùng template0 cho restore cô lập vì DB mặc định có extension phụ thuộc PostGIS.
 
 17/12/2026 · Phase 3 giữ Persistence làm đối chứng và mặc định. Xem benchmark/MODEL_SELECTION_REPORT.md.
+
+17/12/2026 · Hướng Data-Vintage-Aware Adaptive Residual Forecasting. Áp dụng kế hoạch f0fe9ca, ưu tiên B1-M3 trong bốn phương án đạt sàng lọc. Chọn đúng một cấu hình phát triển. Không chọn lại theo kết quả xác nhận tương lai. Không suy diễn hiệu quả của cấu hình refit từ điểm OOF.

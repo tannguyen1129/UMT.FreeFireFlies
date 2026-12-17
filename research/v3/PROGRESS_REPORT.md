@@ -35,3 +35,7 @@ Kiểm tra cuối gồm bash -n, Ruff, 21 test pipeline, 3 audit và 12 test V2 
 ## 17/12/2026 · Phase 3
 
 Đã chạy benchmark phát triển F và R cục bộ, kiểm tra 6 test và replay khớp 6 Parquet cùng bảng ablation. Đọc benchmark/BENCHMARK_REPORT.md, MODEL_SELECTION_REPORT.md và results/Green-AQI-Phase-3.pdf. VM2 chỉ được đọc trạng thái. Chưa đủ cửa sổ V3, không triển khai mô hình.
+
+## Phase 4 · 17/12/2026
+
+Đã chạy phát triển cục bộ theo adaptive/DEVELOPMENT_PLAN.md. Đọc dự báo Phase 3, script huấn luyện và các điểm kiểm soát VM2 ở chế độ chỉ đọc. Thêm selector, đánh giá, 12 tệp kết quả, model card, báo cáo chọn, PDF và kiểm thử trong adaptive/. Chạy python experiment.py, bundle.py, report.py, unittest, bash reproduce.sh, Ruff, graphify update. 10 kiểm thử đạt. Khớp M3 F1 và replay khớp 12 tệp. Chọn V3-B1-M3 theo thứ tự ưu tiên trước chạy, B2-M3 có MAE thấp nhất. Cần phân biệt quy trình cuốn chiếu với bộ hệ số refit cố định. Chưa xác nhận vận hành, chưa khóa Phase 5. VM2 lúc 09:52 ICT có 9/24 giờ lịch sử, 75/75 forecast tương lai. Không sửa dịch vụ.

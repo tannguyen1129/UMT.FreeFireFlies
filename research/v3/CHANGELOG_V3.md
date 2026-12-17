@@ -11,3 +11,5 @@ Bổ sung kiểm tra VM2 qua SSH, phân tích hai chu kỳ, quét coverage và n
 17/12 triển khai green-aqi-v3-shadow.timer, bổ sung pipeline/shadow.py, verify_shadow.py và deployment/. Điều chỉnh đọc timestamp PostgreSQL trên Python 3.10, kiểm tra replay và bằng chứng giờ công bố ICON.
 
 17/12/2026 · Thêm benchmark cục bộ, dự báo Parquet, kiểm thử, báo cáo PDF và bảng chỉ số Phase 3.
+
+17/12/2026 · Bổ sung 12 phương án hiệu chỉnh, replay, ứng viên phát triển LightGBM theo chân trời và báo cáo Phase 4 cục bộ.

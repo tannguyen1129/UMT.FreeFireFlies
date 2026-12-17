@@ -1,0 +1,21 @@
+{
+  "status": "development_only",
+  "model": "V3-B1-M3",
+  "protocol_locked": false,
+  "horizons": [
+    1,
+    2,
+    3
+  ],
+  "missing_candidate": "persistence",
+  "missing_persistence": "reject",
+  "plan": "fb3747c5dc2deb78d0db95eed1d43c946a7cf2fe4e0b297e5abc8579531ec339",
+  "selector": "7327cae937d0e71e7ffc835a37d7eb7b9da200eaf7afc8a671bd9218a0415a3a",
+  "weights_hash": "a59320f1c2aeab698dfb096a690d59fd70698ae3c7d714613a8180942e8abbdb",
+  "base": "M3",
+  "default": [
+    0.0,
+    0.2,
+    0.15
+  ]
+}

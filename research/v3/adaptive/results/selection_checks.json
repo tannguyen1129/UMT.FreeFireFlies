@@ -1,0 +1,122 @@
+{
+  "V3-A1": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  },
+  "V3-B1-M4": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  },
+  "V3-B2-M4": {
+    "gain": true,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": true,
+    "ci": true,
+    "R": true
+  },
+  "V3-C-M4": {
+    "gain": false,
+    "rmse": true,
+    "high": false,
+    "h2": false,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  },
+  "V3-A2": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": true,
+    "R": true
+  },
+  "V3-B1-M3": {
+    "gain": true,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": true,
+    "ci": true,
+    "R": true
+  },
+  "V3-B2-M3": {
+    "gain": true,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": true,
+    "ci": true,
+    "R": true
+  },
+  "V3-C-M3": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  },
+  "V3-A3": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  },
+  "V3-B1-M6": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": true,
+    "ci": false,
+    "R": true
+  },
+  "V3-B2-M6": {
+    "gain": true,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": true,
+    "ci": true,
+    "R": true
+  },
+  "V3-C-M6": {
+    "gain": false,
+    "rmse": true,
+    "high": true,
+    "h2": true,
+    "h3": true,
+    "majority": false,
+    "ci": false,
+    "R": true
+  }
+}
