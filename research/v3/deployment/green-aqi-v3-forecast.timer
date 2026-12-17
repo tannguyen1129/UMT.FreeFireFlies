@@ -1,0 +1,11 @@
+[Unit]
+Description=Issue V3 forecasts at minute 07, between the :02 and :12 shadow cycles
+
+[Timer]
+OnCalendar=*-*-* *:07:00 UTC
+AccuracySec=10s
+# No catch-up: a missed origin stays missed (no backfill).
+Persistent=false
+
+[Install]
+WantedBy=timers.target

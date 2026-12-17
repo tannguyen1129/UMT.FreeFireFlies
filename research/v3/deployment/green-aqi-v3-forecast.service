@@ -1,0 +1,16 @@
+[Unit]
+Description=Green-AQI V3 forecaster dry run (isolated container, read-only shadow store)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+EnvironmentFile=/home/ubuntu/green-aqi-v3-forecasts/forecaster.env
+ExecStart=/usr/bin/docker run --rm --network none --read-only --tmpfs /tmp \
+  --user 1000:1000 --memory 512m --cpus 0.5 \
+  -v /home/ubuntu/green-aqi-v3:/shadow:ro \
+  -v /home/ubuntu/green-aqi-v3-forecasts:/store \
+  ${FORECASTER_IMAGE} run --shadow /shadow/shadow.sqlite --store /store/${FORECAST_STORE} \
+  --grid serving/research-grid.json
+TimeoutStartSec=300
